@@ -44,9 +44,9 @@ main{max-width:820px;margin:0 auto;padding:14px 12px 130px}
 .the-cau{background:var(--the);border:1px solid var(--vien);border-radius:14px;padding:12px 14px;margin-bottom:12px;cursor:pointer;position:relative;transition:border-color .15s,box-shadow .15s}
 .the-cau.dang{border-color:var(--son);box-shadow:0 0 0 3px var(--son2)}
 .so{position:absolute;top:8px;right:10px;font-size:12px;color:var(--mo)}
-.zh{font-family:var(--zh);font-size:27px;line-height:2.15;word-break:break-all;padding-right:16px}
+.zh{font-family:var(--zh);font-size:27px;line-height:2.45;word-break:break-all;padding-right:16px}
 .zh ruby{ruby-position:over;margin:0 1px;padding:0 1px;border-radius:5px;transition:background .08s}
-.zh rt{font-family:-apple-system,"Segoe UI",sans-serif;font-size:12.5px;color:var(--ngoc)}
+.zh rt{font-family:-apple-system,"Segoe UI",sans-serif;font-size:16px;color:var(--ngoc)}
 .zh .dc{color:var(--mo)}
 .zh ruby.doc{background:var(--vang);color:var(--son)}
 .zh ruby.qua{color:#9a8f7d}
@@ -80,10 +80,11 @@ main{max-width:820px;margin:0 auto;padding:14px 12px 130px}
 #pp-bao{margin-top:12px;padding:10px;border-radius:10px;background:#fef3c7;color:#78350f;font-size:14px;display:none}
 @media (max-width:520px){
   .zh{font-size:24px}
+  .zh rt{font-size:15px}
   .tu-luoi{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
   .nhom button{padding:6px 9px}
 }
-@media (min-width:1000px){.zh{font-size:30px}}
+@media (min-width:1000px){.zh{font-size:30px}.zh rt{font-size:17px}}
 </style>
 </head>
 <body>
@@ -198,6 +199,7 @@ function amThanh(){
   return el;
 }
 function phatTu(k,lienTuc){
+  tam=null;
   var d=doan(); if(!d[k]){danhDau(k,-1);idx=k;capNhatGio();return}
   dung(); idx=k; au=amThanh(); if(!au)return;
   au.playbackRate=toc; au.preservesPitch=true; au.webkitPreservesPitch=true;
@@ -232,7 +234,19 @@ function danhDau(k,ci){
 }
 function veNut(){var b=$("#p-phat");b.innerHTML=dangPhat?IC.pause:IC.play;b.setAttribute("aria-label",dangPhat?"Tạm dừng":"Phát");b.title=dangPhat?"Tạm dừng":"Phát từ câu đang chọn"}
 function capNhatGio(){var b=B(),n=b?(phan==="cau"?b.cau.length:b.tu.length):0;$("#p-gio").textContent=(phan==="cau"?"Câu ":"Từ ")+(n?idx+1:0)+" / "+n}
-$("#p-phat").onclick=function(){if(dangPhat){dung();return}phatTu(idx,true)};
+// tạm dừng: nhớ chỗ đang đọc; bấm phát lại thì đọc tiếp từ đúng chỗ đó, không quay về đầu câu
+var tam=null;
+$("#p-phat").onclick=function(){
+  if(dangPhat){dung();if(au)tam={au:au,t:au.currentTime,k:idx,dungO:dungO};return}
+  var a=amThanh();
+  if(tam&&a&&a===tam.au&&tam.k===idx){
+    au=a;dungO=tam.dungO;au.playbackRate=toc;
+    try{if(Math.abs(au.currentTime-tam.t)>0.05)au.currentTime=tam.t}catch(e){}
+    tam=null;
+    var p=au.play();if(p&&p.catch)p.catch(function(){dangPhat=false;veNut()});
+    dangPhat=true;veNut();requestAnimationFrame(vong);return;
+  }
+  phatTu(idx,true)};
 $("#p-truoc").onclick=function(){phatTu(Math.max(0,idx-1),dangPhat&&dungO==null)};
 $("#p-sau").onclick=function(){var b=B(),n=b?(phan==="cau"?b.cau.length:b.tu.length):0;if(idx+1<n)phatTu(idx+1,dangPhat&&dungO==null)};
 
