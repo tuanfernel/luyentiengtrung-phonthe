@@ -297,16 +297,24 @@ async def nap(a):
     dung_index(ds)
     print(f"Xong buổi {a.ma}: {len(cau)} câu, {len(tu)} từ. Câu bính âm lệch file: {lech or 'không có'}")
 
+def dau_van(duong):
+    """Dấu vân tay ngắn của file: gắn vào link (?v=...) để máy học viên lấy bản mới ngay khi file đổi,
+    vì Cloudflare bảo trình duyệt giữ file .js và .mp3 tới 4 tiếng."""
+    import hashlib
+    return hashlib.md5(open(os.path.join(APP, duong), "rb").read()).hexdigest()[:10]
+
 def dung_index(ds):
     mau = open(os.path.join(GOC, "cong-cu", "mau-index.html"), encoding="utf-8").read()
     gi = [{"ma": g, "ten": t, "vung": v} for g, t, v in GIONG]
     the = ["<script>window.TAPDOC_DS=" + json.dumps(ds, ensure_ascii=False) + ";window.TAPDOC_GIONG=" + json.dumps(gi, ensure_ascii=False) + ";</script>"]
     for b in ds:
-        the.append(f'<script src="data/{b["ma"]}.js"></script>')
+        js = f'data/{b["ma"]}.js'
+        the.append(f'<script src="{js}?v={dau_van(js)}"></script>')
         for g, _, _ in GIONG:
             for p in ("cau", "tu"):
-                if os.path.exists(os.path.join(APP, "audio", f'{b["ma"]}-{g}-{p}.mp3')):
-                    the.append(f'<audio id="au-{b["ma"]}-{g}-{p}" src="audio/{b["ma"]}-{g}-{p}.mp3" preload="none"></audio>')
+                am = f'audio/{b["ma"]}-{g}-{p}.mp3'
+                if os.path.exists(os.path.join(APP, am)):
+                    the.append(f'<audio id="au-{b["ma"]}-{g}-{p}" src="{am}?v={dau_van(am)}" preload="none"></audio>')
     open(os.path.join(APP, "index.html"), "w", encoding="utf-8").write(mau.replace("<!--DU-LIEU-->", "\n".join(the)))
 
 if __name__ == "__main__":
