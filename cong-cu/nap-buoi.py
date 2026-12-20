@@ -17,7 +17,7 @@ GIONG = [  # ma, ten hien, vung
     ("zh-TW-HsiaoChenNeural", "Hiểu Trân (nữ)", "Đài Loan"),
     ("zh-TW-YunJheNeural", "Vân Triết (nam)", "Đài Loan"),
     ("zh-CN-XiaoxiaoNeural", "Hiểu Hiểu (nữ)", "Bắc Kinh"),
-    ("zh-CN-YunxiNeural", "Vân Hy (nam)", "Bắc Kinh"),
+    ("zh-CN-YunjianNeural", "Vân Kiện (nam)", "Bắc Kinh"),
 ]
 HAN = lambda c: "\u3400" <= c <= "\u9fff" or "\uf900" <= c <= "\ufaff"
 VIET = set("ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđ")
