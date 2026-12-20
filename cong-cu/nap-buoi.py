@@ -5,7 +5,9 @@ Dùng:  python3 nap-buoi.py --nguon <link Google Doc hoặc đường dẫn .doc
 Việc làm: tải file, tách câu (chữ Hán / bính âm / tiếng Việt) và bảng từ vựng, gắn bính âm cho từng chữ
 (theo bính âm trong file, lệch mới dùng pypinyin), cho máy đọc bằng các giọng trong GIONG, ghi
 app/data/<ma>.js, app/audio/<ma>-<giong>-<phan>.mp3, cập nhật app/data/danh-sach.js và dựng lại app/index.html.
-Giọng: dịch vụ đọc của Microsoft Edge (gói edge-tts, không chính thức) cho bản thử; app thật đổi sang Azure.
+Giọng: có khoá Azure Speech ở ~/.config/tapdoc/azure.env (AZURE_SPEECH_KEY, AZURE_SPEECH_REGION) thì dùng
+Azure chính thức; không có hoặc lỗi thì dùng dịch vụ đọc của Microsoft Edge (gói edge-tts, không chính thức).
+Bản đã đọc được lưu kèm .moc.json nên lần sau không đọc lại.
 """
 import argparse, asyncio, json, os, re, subprocess, sys, tempfile, unicodedata, urllib.request
 import docx, edge_tts
@@ -134,6 +136,14 @@ async def doc_giong(text, giong, mp3, lan=4):
         if d.get("text") == text:
             print("  dùng lại", os.path.basename(mp3))
             return [tuple(x) for x in d["moc"]]
+    if khoa_azure():
+        try:
+            moc = await asyncio.wait_for(asyncio.to_thread(_doc_azure, text, giong, mp3), timeout=300)
+            json.dump({"text": text, "moc": moc}, open(luu, "w", encoding="utf-8"), ensure_ascii=False)
+            print("  đọc bằng khoá Azure chính thức:", os.path.basename(mp3))
+            return moc
+        except Exception as e:
+            print(f"  {giong}: Azure lỗi ({type(e).__name__}: {e}), chuyển sang edge-tts")
     for k in range(lan):
         try:
             moc = await asyncio.wait_for(_doc_giong(text, giong, mp3), timeout=150)
@@ -143,6 +153,45 @@ async def doc_giong(text, giong, mp3, lan=4):
             print(f"  {giong}: máy chủ giọng đọc ngắt ({type(e).__name__}), thử lại lần {k + 2}...")
             await asyncio.sleep(5 * (k + 1))
     return None
+
+def khoa_azure():
+    """Đọc khoá Azure Speech từ ~/.config/tapdoc/azure.env (NGOÀI repo, không bao giờ đưa vào app)."""
+    f = os.path.expanduser("~/.config/tapdoc/azure.env")
+    if not os.path.exists(f):
+        return None
+    d = {}
+    for dong in open(f, encoding="utf-8"):
+        if "=" in dong and not dong.lstrip().startswith("#"):
+            k, v = dong.strip().split("=", 1)
+            d[k.strip()] = v.strip().strip('"').strip("'")
+    if d.get("AZURE_SPEECH_KEY") and d.get("AZURE_SPEECH_REGION"):
+        return d["AZURE_SPEECH_KEY"], d["AZURE_SPEECH_REGION"]
+    return None
+
+def _doc_azure(text, giong, mp3):
+    import azure.cognitiveservices.speech as sdk
+    key, region = khoa_azure()
+    cfg = sdk.SpeechConfig(subscription=key, region=region)
+    cfg.speech_synthesis_voice_name = giong
+    cfg.set_speech_synthesis_output_format(sdk.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3)
+    may = sdk.SpeechSynthesizer(speech_config=cfg, audio_config=None)
+    moc = []
+
+    def ranh_gioi(evt):
+        if evt.boundary_type == sdk.SpeechSynthesisBoundaryType.Word:
+            a = evt.audio_offset / 1e7
+            moc.append((a, a + evt.duration.total_seconds(), evt.text))
+    may.synthesis_word_boundary.connect(ranh_gioi)
+    kq = may.speak_text_async(text).get()
+    if kq.reason != sdk.ResultReason.SynthesizingAudioCompleted:
+        raise RuntimeError(str(kq.cancellation_details.error_details if kq.cancellation_details else kq.reason))
+    tho = mp3 + ".tho.mp3"
+    open(tho, "wb").write(kq.audio_data)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tho, "-ac", "1", "-b:a", "40k", mp3], check=True)
+    os.remove(tho)
+    if not moc:
+        raise RuntimeError("không có mốc thời gian từng chữ")
+    return moc
 
 async def _doc_giong(text, giong, mp3):
     com = edge_tts.Communicate(text, giong, boundary="WordBoundary")

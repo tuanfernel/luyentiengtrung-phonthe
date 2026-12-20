@@ -18,6 +18,6 @@ Trang chạy thật: https://hoctiengtrung.tuanfernel.com
 python3 cong-cu/nap-buoi.py --nguon <link Google Doc hoặc .docx> --ngay YYYY-MM-DD --ghichu "..." --ma b2
 ```
 
-Cần: python-docx, pypinyin, edge-tts, ffmpeg.
+Cần: python-docx, pypinyin, edge-tts, azure-cognitiveservices-speech, ffmpeg.
 
-Giọng đọc hiện là bản thử (dịch vụ đọc của Edge). Giọng nam Đài Loan đôi khi không đọc được một số câu do lỗi phía máy chủ giọng.
+Giọng đọc: nếu máy nạp có khoá Azure Speech ở `~/.config/tapdoc/azure.env` (dòng `AZURE_SPEECH_KEY=...` và `AZURE_SPEECH_REGION=...`) thì dùng Azure chính thức; không có thì dùng dịch vụ đọc của Edge. Khoá chỉ nằm trên máy nạp, không bao giờ đưa vào repo này.
