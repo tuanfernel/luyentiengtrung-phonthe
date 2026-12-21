@@ -10,7 +10,7 @@ Trang chạy thật: https://hoctiengtrung.tuanfernel.com
 - Học viên chỉ mở link lớp để nghe, không cần mật khẩu, không thấy nút ✏️ và không thấy buổi đang ẩn.
 - App hiện từng câu: chữ Hán phồn thể, chú âm dọc bên phải mỗi chữ, bính âm dưới chữ, tiếng Việt dòng riêng. Có nút bật tắt chú âm và bính âm.
 - Chạm (ngón tay hay chuột) vào chữ nào thì đọc từ chữ đó rồi đọc liền tới hết bài; chạm chỗ trống trong thẻ thì đọc riêng câu đó (đang nghe liền thì đọc tiếp). Bấm nút phát để nghe liền cả bài.
-- Chữ đang đọc được tô vàng. Chọn giọng Đài Loan hoặc Bắc Kinh, nam hoặc nữ, 3 tốc độ.
+- Chữ đang đọc được tô vàng. Chọn giọng Đài Loan hoặc Bắc Kinh, nam hoặc nữ, 3 tốc độ: gom trong một nút thả xuống ở bên phải hàng cài đặt (nút ghi sẵn giọng đang dùng), để màn điện thoại dành chỗ cho bài đọc.
 
 ## Thư mục
 - `app/`: trang web tĩnh (index.html, data/, audio/). Cloudflare Pages lấy đúng thư mục này.
