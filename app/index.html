@@ -332,10 +332,11 @@ function veBai(){
   }else{
     el.innerHTML='<div class="tu-luoi">'+b.tu.map(function(w,i){return '<div class="the-cau'+(w.chu.filter(function(p){return p[1]}).length>2?" dai":"")+'" data-k="'+i+'"><div class="zh">'+ruby(w.chu)+'</div><div class="vi'+(/chưa ghi/.test(w.vi)?" thieu":"")+'">'+viH(w)+'</div></div>'}).join("")+'</div>';
   }
-  // chạm (ngón tay hay chuột) vào chữ nào thì đọc từ chữ đó; chạm chỗ trống trong thẻ thì đọc từ đầu câu
+  // chạm (ngón tay hay chuột) vào chữ nào thì đọc từ chữ đó rồi đọc liền tới hết bài (anh Tuấn dặn 21/12/2026);
+  // chạm chỗ trống trong thẻ thì đọc riêng câu đó, để còn nghe lại một câu khi cần
   $$("[data-k]",el).forEach(function(c){c.onclick=function(e){
     var o=e.target.closest&&e.target.closest("[data-i]"),ci=o&&c.contains(o)?+o.dataset.i:null;
-    phatTu(+c.dataset.k,dangPhat&&dungO==null,ci)}});
+    phatTu(+c.dataset.k,ci!=null||(dangPhat&&dungO==null),ci)}});
   daDanh=[-2,-2];
 }
 function veHet(){veDau();veCai();veBai();veBaoGiong();veNut();scrollTo(0,0)}

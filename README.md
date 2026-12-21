@@ -9,7 +9,7 @@ Trang chạy thật: https://hoctiengtrung.tuanfernel.com
 - Ở chế độ quản lý, danh sách buổi học có nút ✏️ ở mỗi buổi: sửa ngày, tiêu đề, ghi chú; ẩn với học viên (bật lại lúc nào cũng được); nạp lại từ file gốc khi file vừa sửa chữ; xoá hẳn (có hỏi lại, xoá cả tiếng đọc đã thu). Bài mẫu có sẵn trong app cũng sửa, ẩn, xoá được.
 - Học viên chỉ mở link lớp để nghe, không cần mật khẩu, không thấy nút ✏️ và không thấy buổi đang ẩn.
 - App hiện từng câu: chữ Hán phồn thể, chú âm dọc bên phải mỗi chữ, bính âm dưới chữ, tiếng Việt dòng riêng. Có nút bật tắt chú âm và bính âm.
-- Chạm (ngón tay hay chuột) vào chữ nào thì đọc từ chữ đó tới hết câu; chạm chỗ trống trong thẻ thì đọc cả câu. Đang nghe liền cả bài mà chạm thì nhảy tới chữ đó rồi đọc tiếp. Bấm nút phát để nghe liền cả bài.
+- Chạm (ngón tay hay chuột) vào chữ nào thì đọc từ chữ đó rồi đọc liền tới hết bài; chạm chỗ trống trong thẻ thì đọc riêng câu đó (đang nghe liền thì đọc tiếp). Bấm nút phát để nghe liền cả bài.
 - Chữ đang đọc được tô vàng. Chọn giọng Đài Loan hoặc Bắc Kinh, nam hoặc nữ, 3 tốc độ.
 
 ## Thư mục
