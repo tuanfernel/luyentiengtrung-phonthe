@@ -242,17 +242,22 @@ def tinh_moc(text, moc):
     return t
 
 async def nap(a):
-    path = tai_docx(a.nguon)
-    cau, tu = doc_file(path)
+    lech = []
+    if a.json:
+        # bài đã được bộ xử lý của app (app/xu-ly.js) tách sẵn: có đủ chữ, bính âm, chú âm Đài Loan, tiếng Việt
+        kq = json.load(open(a.json, encoding="utf-8"))
+        cau, tu = kq["cau"], kq["tu"]
+    else:
+        path = tai_docx(a.nguon)
+        cau, tu = doc_file(path)
+        for i, c in enumerate(cau):
+            c["chu"], ok = gan_pinyin(c["zh"], c["py"])
+            if not ok:
+                lech.append(i + 1)
+        for w in tu:
+            w["chu"], _ = gan_pinyin(w["zh"], w["py"])
     if not cau:
         sys.exit("Không tìm thấy câu tiếng Trung nào trong file.")
-    lech = []
-    for i, c in enumerate(cau):
-        c["chu"], ok = gan_pinyin(c["zh"], c["py"])
-        if not ok:
-            lech.append(i + 1)
-    for w in tu:
-        w["chu"], _ = gan_pinyin(w["zh"], w["py"])
     os.makedirs(os.path.join(APP, "audio"), exist_ok=True)
     os.makedirs(os.path.join(APP, "data"), exist_ok=True)
     phan = {"cau": [c["zh"] for c in cau], "tu": [w["zh"] for w in tu]}
@@ -323,6 +328,7 @@ if __name__ == "__main__":
     ap.add_argument("--ngay", required=True)
     ap.add_argument("--ghichu", default="")
     ap.add_argument("--ma", default=None)
+    ap.add_argument("--json", default=None, help="file JSON do cong-cu/xu-ly-file.mjs tạo ra")
     a = ap.parse_args()
     a.ma = a.ma or "b" + a.ngay.replace("-", "")
     asyncio.run(nap(a))

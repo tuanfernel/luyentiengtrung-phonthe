@@ -1,0 +1,356 @@
+/* Bộ xử lý bài học của app tập đọc: chạy NGAY TRONG APP (trình duyệt của thầy), cũng chạy được bằng node để thử.
+   Việc làm:
+   1. Đọc file Word (.docx) thành các dòng và các bảng.
+   2. Tách ra câu đọc và từ vựng. Mỗi mục có chữ Hán phồn thể (bắt buộc), bính âm, tiếng Việt (có thể thiếu).
+      Nhận được các kiểu viết: chữ Hán + bính âm + tiếng Việt dính liền một dòng; mỗi thứ một dòng;
+      cả đoạn chữ Hán rồi cả đoạn bính âm rồi cả đoạn tiếng Việt; từ vựng dạng "同修 tóngxiū: đồng tu"; bảng 3 cột.
+   3. Điền chú âm theo cách đọc chuẩn Đài Loan (từ điển Bộ Giáo dục Đài Loan), thanh gốc như sách.
+      Bính âm của thầy giữ nguyên; thiếu bính âm thì suy từ chú âm. Chữ nhiều cách đọc mà máy phải tự chọn thì đưa vào danh sách thầy duyệt.
+   Không dùng thư viện ngoài. */
+(function (goc) {
+"use strict";
+
+/* ---------- bảng âm tiết bính âm <-> chú âm ---------- */
+var ZYB = {};
+"a:ㄚ,ai:ㄞ,an:ㄢ,ang:ㄤ,ao:ㄠ,ba:ㄅㄚ,bai:ㄅㄞ,ban:ㄅㄢ,bang:ㄅㄤ,bao:ㄅㄠ,bei:ㄅㄟ,ben:ㄅㄣ,beng:ㄅㄥ,bi:ㄅㄧ,bian:ㄅㄧㄢ,biao:ㄅㄧㄠ,bie:ㄅㄧㄝ,bin:ㄅㄧㄣ,bing:ㄅㄧㄥ,bo:ㄅㄛ,bu:ㄅㄨ,ca:ㄘㄚ,cai:ㄘㄞ,can:ㄘㄢ,cang:ㄘㄤ,cao:ㄘㄠ,ce:ㄘㄜ,cen:ㄘㄣ,ceng:ㄘㄥ,cha:ㄔㄚ,chai:ㄔㄞ,chan:ㄔㄢ,chang:ㄔㄤ,chao:ㄔㄠ,che:ㄔㄜ,chen:ㄔㄣ,cheng:ㄔㄥ,chi:ㄔ,chong:ㄔㄨㄥ,chou:ㄔㄡ,chu:ㄔㄨ,chua:ㄔㄨㄚ,chuai:ㄔㄨㄞ,chuan:ㄔㄨㄢ,chuang:ㄔㄨㄤ,chui:ㄔㄨㄟ,chun:ㄔㄨㄣ,chuo:ㄔㄨㄛ,ci:ㄘ,cong:ㄘㄨㄥ,cou:ㄘㄡ,cu:ㄘㄨ,cuan:ㄘㄨㄢ,cui:ㄘㄨㄟ,cun:ㄘㄨㄣ,cuo:ㄘㄨㄛ,da:ㄉㄚ,dai:ㄉㄞ,dan:ㄉㄢ,dang:ㄉㄤ,dao:ㄉㄠ,de:ㄉㄜ,dei:ㄉㄟ,den:ㄉㄣ,deng:ㄉㄥ,di:ㄉㄧ,dia:ㄉㄧㄚ,dian:ㄉㄧㄢ,diao:ㄉㄧㄠ,die:ㄉㄧㄝ,ding:ㄉㄧㄥ,diu:ㄉㄧㄡ,dong:ㄉㄨㄥ,dou:ㄉㄡ,du:ㄉㄨ,duan:ㄉㄨㄢ,dui:ㄉㄨㄟ,dun:ㄉㄨㄣ,duo:ㄉㄨㄛ,e:ㄜ,ei:ㄟ,en:ㄣ,eng:ㄥ,er:ㄦ,fa:ㄈㄚ,fan:ㄈㄢ,fang:ㄈㄤ,fei:ㄈㄟ,fen:ㄈㄣ,feng:ㄈㄥ,fo:ㄈㄛ,fou:ㄈㄡ,fu:ㄈㄨ,ga:ㄍㄚ,gai:ㄍㄞ,gan:ㄍㄢ,gang:ㄍㄤ,gao:ㄍㄠ,ge:ㄍㄜ,gei:ㄍㄟ,gen:ㄍㄣ,geng:ㄍㄥ,gong:ㄍㄨㄥ,gou:ㄍㄡ,gu:ㄍㄨ,gua:ㄍㄨㄚ,guai:ㄍㄨㄞ,guan:ㄍㄨㄢ,guang:ㄍㄨㄤ,gui:ㄍㄨㄟ,gun:ㄍㄨㄣ,guo:ㄍㄨㄛ,ha:ㄏㄚ,hai:ㄏㄞ,han:ㄏㄢ,hang:ㄏㄤ,hao:ㄏㄠ,he:ㄏㄜ,hei:ㄏㄟ,hen:ㄏㄣ,heng:ㄏㄥ,hong:ㄏㄨㄥ,hou:ㄏㄡ,hu:ㄏㄨ,hua:ㄏㄨㄚ,huai:ㄏㄨㄞ,huan:ㄏㄨㄢ,huang:ㄏㄨㄤ,hui:ㄏㄨㄟ,hun:ㄏㄨㄣ,huo:ㄏㄨㄛ,ji:ㄐㄧ,jia:ㄐㄧㄚ,jian:ㄐㄧㄢ,jiang:ㄐㄧㄤ,jiao:ㄐㄧㄠ,jie:ㄐㄧㄝ,jin:ㄐㄧㄣ,jing:ㄐㄧㄥ,jiong:ㄐㄩㄥ,jiu:ㄐㄧㄡ,ju:ㄐㄩ,juan:ㄐㄩㄢ,jue:ㄐㄩㄝ,jun:ㄐㄩㄣ,ka:ㄎㄚ,kai:ㄎㄞ,kan:ㄎㄢ,kang:ㄎㄤ,kao:ㄎㄠ,ke:ㄎㄜ,kei:ㄎㄟ,ken:ㄎㄣ,keng:ㄎㄥ,kong:ㄎㄨㄥ,kou:ㄎㄡ,ku:ㄎㄨ,kua:ㄎㄨㄚ,kuai:ㄎㄨㄞ,kuan:ㄎㄨㄢ,kuang:ㄎㄨㄤ,kui:ㄎㄨㄟ,kun:ㄎㄨㄣ,kuo:ㄎㄨㄛ,la:ㄌㄚ,lai:ㄌㄞ,lan:ㄌㄢ,lang:ㄌㄤ,lao:ㄌㄠ,le:ㄌㄜ,lei:ㄌㄟ,leng:ㄌㄥ,li:ㄌㄧ,lia:ㄌㄧㄚ,lian:ㄌㄧㄢ,liang:ㄌㄧㄤ,liao:ㄌㄧㄠ,lie:ㄌㄧㄝ,lin:ㄌㄧㄣ,ling:ㄌㄧㄥ,liu:ㄌㄧㄡ,lo:ㄌㄛ,long:ㄌㄨㄥ,lou:ㄌㄡ,lu:ㄌㄨ,luan:ㄌㄨㄢ,lun:ㄌㄨㄣ,luo:ㄌㄨㄛ,lv:ㄌㄩ,lve:ㄌㄩㄝ,m:ㄇ,ma:ㄇㄚ,mai:ㄇㄞ,man:ㄇㄢ,mang:ㄇㄤ,mao:ㄇㄠ,me:ㄇㄜ,mei:ㄇㄟ,men:ㄇㄣ,meng:ㄇㄥ,mi:ㄇㄧ,mian:ㄇㄧㄢ,miao:ㄇㄧㄠ,mie:ㄇㄧㄝ,min:ㄇㄧㄣ,ming:ㄇㄧㄥ,miu:ㄇㄧㄡ,mo:ㄇㄛ,mou:ㄇㄡ,mu:ㄇㄨ,n:ㄋ,na:ㄋㄚ,nai:ㄋㄞ,nan:ㄋㄢ,nang:ㄋㄤ,nao:ㄋㄠ,ne:ㄋㄜ,nei:ㄋㄟ,nen:ㄋㄣ,neng:ㄋㄥ,ng:ㄫ,ni:ㄋㄧ,nian:ㄋㄧㄢ,niang:ㄋㄧㄤ,niao:ㄋㄧㄠ,nie:ㄋㄧㄝ,nin:ㄋㄧㄣ,ning:ㄋㄧㄥ,niu:ㄋㄧㄡ,nong:ㄋㄨㄥ,nou:ㄋㄡ,nu:ㄋㄨ,nuan:ㄋㄨㄢ,nun:ㄋㄨㄣ,nuo:ㄋㄨㄛ,nv:ㄋㄩ,nve:ㄋㄩㄝ,o:ㄛ,ou:ㄡ,pa:ㄆㄚ,pai:ㄆㄞ,pan:ㄆㄢ,pang:ㄆㄤ,pao:ㄆㄠ,pei:ㄆㄟ,pen:ㄆㄣ,peng:ㄆㄥ,pi:ㄆㄧ,pian:ㄆㄧㄢ,piao:ㄆㄧㄠ,pie:ㄆㄧㄝ,pin:ㄆㄧㄣ,ping:ㄆㄧㄥ,po:ㄆㄛ,pou:ㄆㄡ,pu:ㄆㄨ,qi:ㄑㄧ,qia:ㄑㄧㄚ,qian:ㄑㄧㄢ,qiang:ㄑㄧㄤ,qiao:ㄑㄧㄠ,qie:ㄑㄧㄝ,qin:ㄑㄧㄣ,qing:ㄑㄧㄥ,qiong:ㄑㄩㄥ,qiu:ㄑㄧㄡ,qu:ㄑㄩ,quan:ㄑㄩㄢ,que:ㄑㄩㄝ,qun:ㄑㄩㄣ,ran:ㄖㄢ,rang:ㄖㄤ,rao:ㄖㄠ,re:ㄖㄜ,ren:ㄖㄣ,reng:ㄖㄥ,ri:ㄖ,rong:ㄖㄨㄥ,rou:ㄖㄡ,ru:ㄖㄨ,rua:ㄖㄨㄚ,ruan:ㄖㄨㄢ,rui:ㄖㄨㄟ,run:ㄖㄨㄣ,ruo:ㄖㄨㄛ,sa:ㄙㄚ,sai:ㄙㄞ,san:ㄙㄢ,sang:ㄙㄤ,sao:ㄙㄠ,se:ㄙㄜ,sen:ㄙㄣ,seng:ㄙㄥ,sha:ㄕㄚ,shai:ㄕㄞ,shan:ㄕㄢ,shang:ㄕㄤ,shao:ㄕㄠ,she:ㄕㄜ,shei:ㄕㄟ,shen:ㄕㄣ,sheng:ㄕㄥ,shi:ㄕ,shou:ㄕㄡ,shu:ㄕㄨ,shua:ㄕㄨㄚ,shuai:ㄕㄨㄞ,shuan:ㄕㄨㄢ,shuang:ㄕㄨㄤ,shui:ㄕㄨㄟ,shun:ㄕㄨㄣ,shuo:ㄕㄨㄛ,si:ㄙ,song:ㄙㄨㄥ,sou:ㄙㄡ,su:ㄙㄨ,suan:ㄙㄨㄢ,sui:ㄙㄨㄟ,sun:ㄙㄨㄣ,suo:ㄙㄨㄛ,ta:ㄊㄚ,tai:ㄊㄞ,tan:ㄊㄢ,tang:ㄊㄤ,tao:ㄊㄠ,te:ㄊㄜ,teng:ㄊㄥ,ti:ㄊㄧ,tian:ㄊㄧㄢ,tiao:ㄊㄧㄠ,tie:ㄊㄧㄝ,ting:ㄊㄧㄥ,tong:ㄊㄨㄥ,tou:ㄊㄡ,tu:ㄊㄨ,tuan:ㄊㄨㄢ,tui:ㄊㄨㄟ,tun:ㄊㄨㄣ,tuo:ㄊㄨㄛ,wa:ㄨㄚ,wai:ㄨㄞ,wan:ㄨㄢ,wang:ㄨㄤ,wei:ㄨㄟ,wen:ㄨㄣ,weng:ㄨㄥ,wo:ㄨㄛ,wu:ㄨ,xi:ㄒㄧ,xia:ㄒㄧㄚ,xian:ㄒㄧㄢ,xiang:ㄒㄧㄤ,xiao:ㄒㄧㄠ,xie:ㄒㄧㄝ,xin:ㄒㄧㄣ,xing:ㄒㄧㄥ,xiong:ㄒㄩㄥ,xiu:ㄒㄧㄡ,xu:ㄒㄩ,xuan:ㄒㄩㄢ,xue:ㄒㄩㄝ,xun:ㄒㄩㄣ,ya:ㄧㄚ,yai:ㄧㄞ,yan:ㄧㄢ,yang:ㄧㄤ,yao:ㄧㄠ,ye:ㄧㄝ,yi:ㄧ,yin:ㄧㄣ,ying:ㄧㄥ,yo:ㄧㄛ,yong:ㄩㄥ,you:ㄧㄡ,yu:ㄩ,yuan:ㄩㄢ,yue:ㄩㄝ,yun:ㄩㄣ,za:ㄗㄚ,zai:ㄗㄞ,zan:ㄗㄢ,zang:ㄗㄤ,zao:ㄗㄠ,ze:ㄗㄜ,zei:ㄗㄟ,zen:ㄗㄣ,zeng:ㄗㄥ,zha:ㄓㄚ,zhai:ㄓㄞ,zhan:ㄓㄢ,zhang:ㄓㄤ,zhao:ㄓㄠ,zhe:ㄓㄜ,zhei:ㄓㄟ,zhen:ㄓㄣ,zheng:ㄓㄥ,zhi:ㄓ,zhong:ㄓㄨㄥ,zhou:ㄓㄡ,zhu:ㄓㄨ,zhua:ㄓㄨㄚ,zhuai:ㄓㄨㄞ,zhuan:ㄓㄨㄢ,zhuang:ㄓㄨㄤ,zhui:ㄓㄨㄟ,zhun:ㄓㄨㄣ,zhuo:ㄓㄨㄛ,zi:ㄗ,zong:ㄗㄨㄥ,zou:ㄗㄡ,zu:ㄗㄨ,zuan:ㄗㄨㄢ,zui:ㄗㄨㄟ,zun:ㄗㄨㄣ,zuo:ㄗㄨㄛ"
+  .split(",").forEach(function (x) { var k = x.split(":"); ZYB[k[0]] = k[1]; });
+var BZY = {};  // chú âm (không dấu thanh) -> âm tiết bính âm; giữ cách viết chuẩn (yi chứ không phải i)
+Object.keys(ZYB).forEach(function (k) { if (!(ZYB[k] in BZY)) BZY[ZYB[k]] = k; });
+var DAU = { "\u0304": 1, "\u0301": 2, "\u030c": 3, "\u0300": 4 };
+var THANH_ZY = { "ˊ": 2, "ˇ": 3, "ˋ": 4, "˙": 5 };
+var NGUYEN_AM = { a: "āáǎà", e: "ēéěè", i: "īíǐì", o: "ōóǒò", u: "ūúǔù", v: "ǖǘǚǜ" };
+
+// "Nǐ" -> {s:"ni", t:3}; "lǜ" -> {s:"lv", t:4}; không dấu -> thanh nhẹ (5)
+function boDau(py) {
+  var d = String(py || "").normalize("NFD").toLowerCase(), t = 5;
+  for (var c in DAU) if (d.indexOf(c) >= 0) t = DAU[c];
+  d = d.replace(/u\u0308|\u0308/g, "v").replace(/[\u0300-\u036f]/g, "").replace(/ü/g, "v");
+  return { s: d, t: t };
+}
+// "ㄋㄧˇ" -> {s:"ni", t:3, k:"ㄋㄧ"}
+function tachZy(z) {
+  var t = 1, k = String(z || "");
+  if (k.charAt(0) === "˙") { t = 5; k = k.slice(1); }
+  var cuoi = k.charAt(k.length - 1);
+  if (THANH_ZY[cuoi]) { t = THANH_ZY[cuoi]; k = k.slice(0, -1); }
+  var r = /ㄦ$/.test(k) && k.length > 1 && !BZY[k] ? BZY[k.slice(0, -1)] + "r" : BZY[k];
+  return { s: r || "", t: t, k: k };
+}
+// âm tiết không dấu + thanh -> bính âm có dấu: "hao",3 -> "hǎo"
+function datDau(s, t) {
+  var hien = s.replace(/v/g, "ü");
+  if (t < 1 || t > 4) return hien;
+  var i = s.indexOf("a"); if (i < 0) i = s.indexOf("e"); if (i < 0 && s.indexOf("ou") >= 0) i = s.indexOf("o");
+  if (i < 0) for (var j = s.length - 1; j >= 0; j--) if ("iouv".indexOf(s[j]) >= 0) { i = j; break; }
+  if (i < 0) return hien;
+  var c = s[i], co = NGUYEN_AM[c] ? NGUYEN_AM[c].charAt(t - 1) : c;
+  return (s.slice(0, i) + co + s.slice(i + 1)).replace(/v/g, "ü");
+}
+function zyRaPy(z) { var a = tachZy(z); return a.s ? datDau(a.s, a.t) : ""; }
+
+/* ---------- loại chữ ---------- */
+function laHan(c) { var n = c.codePointAt(0); return (n >= 0x4e00 && n <= 0x9fff) || (n >= 0x3400 && n <= 0x4dbf) || (n >= 0xf900 && n <= 0xfaff) || (n >= 0x20000 && n <= 0x2ffff); }
+var CHU_VIET = /[đĐ\u0302\u0306\u031b\u0323\u0309\u0303]/;  // chữ chỉ tiếng Việt mới có (đ, dấu mũ, trăng, móc, nặng, hỏi, ngã); dùng trên chuỗi NFD
+var GIAN_THE = "们这说时们个来过还没对见问门开关长东车马鸟书买卖钱让认识谁读写语词话请谢课师学习发电脑视听觉习惯欢乐国际经济体务业产员务头题颜热应该层现实际飞机场爱亲边边边边";
+
+/* ---------- từ điển Đài Loan ---------- */
+var BIEN = { "台": "臺", "着": "著", "裏": "裡", "綫": "線", "爲": "為", "衆": "眾", "啓": "啟", "峯": "峰", "麪": "麵", "污": "汙", "敎": "教", "眞": "真", "淸": "清" };
+function chuan(w) { var r = ""; for (var c of w) r += BIEN[c] || c; return r; }
+function TuDien(txt) {
+  var C = {}, W = {}, dai = 1;
+  String(txt).split("\n").forEach(function (d) {
+    var p = d.split("\t"); if (p.length < 3) return;
+    var r = p[2].split("|");
+    if (p[0] === "C") C[p[1]] = r; else { W[p[1]] = r; if (p[1].length > dai) dai = p[1].length; }
+  });
+  // chữ dị thể hay gặp mà từ điển chỉ ghi ở chữ chuẩn (台 -> 臺): gộp cách đọc của chữ chuẩn lên trước
+  Object.keys(BIEN).forEach(function (v) {
+    var g = C[BIEN[v]] || []; C[v] = g.concat((C[v] || []).filter(function (x) { return g.indexOf(x) < 0; }));
+  });
+  // chữ hư hay gặp trong câu: âm mặc định theo cách dùng trong câu, không theo từ ghép
+  var MD = { "了": "˙ㄌㄜ", "著": "˙ㄓㄜ", "得": "˙ㄉㄜ", "還": "ㄏㄞˊ", "都": "ㄉㄡ", "的": "˙ㄉㄜ", "們": "˙ㄇㄣ", "麼": "˙ㄇㄜ", "嗎": "˙ㄇㄚ", "吧": "˙ㄅㄚ", "呢": "˙ㄋㄜ", "啊": "˙ㄚ", "喔": "ㄛ" };
+  Object.keys(MD).forEach(function (c) { var r = C[c] || []; C[c] = [MD[c]].concat(r.filter(function (x) { return x !== MD[c]; })); });
+  return { C: C, W: W, dai: dai };
+}
+
+/* ---------- 1. đọc file Word ---------- */
+async function moZip(buf) {
+  var u = new Uint8Array(buf), dv = new DataView(u.buffer, u.byteOffset, u.byteLength), ra = {};
+  var e = u.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("File không phải file Word (.docx)");
+  var n = dv.getUint16(e + 10, true), p = dv.getUint32(e + 16, true);
+  for (var i = 0; i < n; i++) {
+    var pp = dv.getUint16(p + 10, true), nen = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true),
+        xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    var ten = new TextDecoder().decode(u.subarray(p + 46, p + 46 + nl));
+    ra[ten] = { pp: pp, nen: nen, off: off };
+    p += 46 + nl + xl + cl;
+  }
+  return async function (ten) {
+    var m = ra[ten]; if (!m) return null;
+    var s = m.off + 30 + dv.getUint16(m.off + 26, true) + dv.getUint16(m.off + 28, true);
+    var data = u.subarray(s, s + m.nen);
+    if (m.pp === 0) return new TextDecoder().decode(data);
+    var ds = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(ds).text();
+  };
+}
+function giaiXml(s) { return s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&"); }
+function chuCuaDoan(p) {  // chữ trong một đoạn Word; xuống dòng mềm thành "\n"
+  var out = "", re = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:(?:br|cr)\b[^>]*\/>|<w:tab\/>/g, m;
+  while ((m = re.exec(p))) out += m[1] != null ? giaiXml(m[1]) : (m[0].indexOf("tab") > 0 ? " " : "\n");
+  return out;
+}
+// -> [{k:"dong", t:"..."}, {k:"bang", hang:[["ô","ô","ô"],...]}]
+async function docDocx(buf) {
+  var lay = await moZip(buf), x = await lay("word/document.xml");
+  if (!x) throw new Error("Không thấy nội dung trong file Word");
+  var than = x.slice(x.indexOf("<w:body>")), ra = [];
+  var re = /<w:tbl>[\s\S]*?<\/w:tbl>|<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/g, m;
+  while ((m = re.exec(than))) {
+    var b = m[0];
+    if (b.indexOf("<w:tbl>") === 0) {
+      var hang = (b.match(/<w:tr[ >][\s\S]*?<\/w:tr>/g) || []).map(function (r) {
+        return (r.match(/<w:tc>[\s\S]*?<\/w:tc>/g) || []).map(function (c) {
+          return (c.match(/<w:p[ >][\s\S]*?<\/w:p>/g) || []).map(chuCuaDoan).join("\n").trim();
+        });
+      });
+      ra.push({ k: "bang", hang: hang });
+    } else chuCuaDoan(b).split("\n").forEach(function (t) { ra.push({ k: "dong", t: t }); });
+  }
+  return ra;
+}
+// file chữ thường (Google Doc tải về dạng txt, hoặc dán chữ) cũng dùng được
+function docChu(s) { return String(s).split(/\r?\n/).map(function (t) { return { k: "dong", t: t }; }); }
+
+/* ---------- 2. tách câu, bính âm, tiếng Việt ---------- */
+function demHan(s) { var n = 0; for (var c of s) if (laHan(c)) n++; return n; }
+// tách một chuỗi Latin thành các âm tiết bính âm; trả null nếu có từ không phải bính âm
+function tachAmTiet(tu) {
+  var w = boDau(tu.replace(/[’']/g, "")).s, ra = [], i = 0;
+  // giữ dấu thanh: cắt trên chuỗi gốc theo độ dài âm tiết không dấu
+  var goc = tu.replace(/[’']/g, "").normalize("NFC"), viTri = 0;
+  // chọn cách cắt ít âm tiết nhất; sau âm tiết đầu không có âm tiết bắt đầu bằng a/o/e (luật dấu cách âm '),
+  // và bỏ m/n/ng đứng riêng: "liangong" = lian gong, không phải liang o ng
+  var nho = {};
+  function thu(pos) {
+    if (pos === w.length) return [];
+    if (pos in nho) return nho[pos];
+    var tot = null;
+    for (var L = Math.min(6, w.length - pos); L >= 1; L--) {
+      var s = w.substr(pos, L);
+      var duoc = s === "r" ? pos > 0 : ZYB[s] && !/^(m|n|ng)$/.test(s) && !(pos > 0 && /^[aoe]/.test(s));
+      if (!duoc) continue;
+      var sau = thu(pos + L);
+      if (sau && (!tot || sau.length + 1 < tot.length)) tot = [L].concat(sau);
+    }
+    return (nho[pos] = tot);
+  }
+  if (!/^[a-zv]+$/.test(w)) return null;
+  var cat = thu(0); if (!cat) return null;
+  // chuỗi gốc NFC: mỗi chữ cái (kể cả có dấu) là 1 ký tự, ü là 1 ký tự -> cùng độ dài với w
+  cat.forEach(function (L) { ra.push(goc.substr(viTri, L)); viTri += L; });
+  return ra;
+}
+// lấy đúng n âm tiết bính âm ở đầu chuỗi s; trả {py:[...], con:phần còn lại} hoặc null
+function layBinhAm(s, n) {
+  var re = /[A-Za-zÀ-ɏ\u0300-\u036füÜ’']+/g, m, py = [], het = 0;
+  while (py.length < n && (m = re.exec(s))) {
+    var giua = s.slice(het, m.index);
+    if (/[A-Za-z0-9\u4e00-\u9fff]/.test(giua)) break;
+    if (CHU_VIET.test(m[0].normalize("NFD")) && !/[ǎěǐǒǔǚ]/.test(m[0])) break;
+    var a = tachAmTiet(m[0]); if (!a) break;
+    if (py.length + a.length > n) { a = a.slice(0, n - py.length); }
+    py = py.concat(a); het = m.index + m[0].length;
+  }
+  if (!py.length) return null;
+  var con = s.slice(het).replace(/^[\s.,!?;:。，！？；：…"'”’)）]+/, "");
+  return { py: py, con: con, du: py.length === n };
+}
+// ghép chữ Hán với bính âm: [["你","nǐ"],["？",""]...]; 兒 đọc dính (nhi hoá) nhận "r"
+function ghepChu(zh, py) {
+  var ra = [], k = 0;
+  for (var c of zh) {
+    if (!laHan(c)) { ra.push([c, ""]); continue; }
+    var p = py ? py[k] || "" : "";
+    if (py && c === "兒" && p && boDau(p).s !== "er" && k > 0 && /r$/.test(py[k - 1] || "") && ra.length) {
+      // "diǎnr" đã gán cho 點: tách "r" ra cho 兒
+      var tr = ra[ra.length - 1]; tr[1] = tr[1].replace(/r$/, ""); ra.push([c, "r"]); continue;
+    }
+    ra.push([c, p.toLowerCase()]); k++;
+  }
+  return ra;
+}
+function catCauHan(zh) { return zh.match(/[^。！？；!?]+[。！？；!?」』”]*/g) || [zh]; }
+function catCauViet(vi) { return (vi.match(/[^.!?;]+[.!?;]*["”’)]*/g) || [vi]).map(function (x) { return x.trim(); }).filter(Boolean); }
+function catCauPy(py, zhCau) {  // chia mảng âm tiết theo số chữ Hán từng câu
+  var ra = [], k = 0;
+  zhCau.forEach(function (c) { var n = demHan(c); ra.push(py.slice(k, k + n)); k += n; });
+  return ra;
+}
+
+var NHAN_BO = /^(中文\s*[（(]\s*[繁正]體\s*[）)]|繁體|中文|tiếng việt|tiếng trung|pinyin|bính âm|phiên âm|chú âm|dịch|nghĩa|chữ hán|từ vựng|từ mới)\s*[:：]?\s*/i;
+function laDauMuc(t) { return /^(đoạn|bài|phần|câu)\s*\d+\s*[:.]?$/i.test(t) || /^phần từ vựng/i.test(t) || /^từ vựng\s*:?$/i.test(t); }
+
+/* tachBai(khoi) -> {cau:[{zh,py:[..]|null,vi}], tu:[...], bao:[lời báo]} */
+function tachBai(khoi) {
+  var cau = [], tu = [], bao = [], cuoi = null, cheDoTu = false;
+  function mucMoi(zh, py, vi, laTu) {
+    var m = { zh: zh, py: py || null, vi: vi || "" };
+    (laTu ? tu : cau).push(m); cuoi = m; return m;
+  }
+  function xuLyDong(t) {
+    t = t.replace(/\u00a0/g, " ").trim();
+    if (!t) return;
+    if (laDauMuc(t)) { if (/từ vựng/i.test(t)) cheDoTu = true; else cheDoTu = false; cuoi = null; return; }
+    t = t.replace(NHAN_BO, "").trim(); if (!t) return;
+    var dau = 0; while (dau < t.length && !laHan(t[dau]) && t[dau] !== "（" && /[\s]/.test(t[dau])) dau++;
+    if (laHan(t.codePointAt(0) > 0xffff ? String.fromCodePoint(t.codePointAt(0)) : t[0])) {
+      // từ vựng viết trong dòng: "同修 tóngxiū: đồng tu,講真相 jiǎng zhēnxiàng: giảng chân tướng,"
+      var reTu = /([\u3400-\u9fff\uf900-\ufaff]{1,8})\s*([A-Za-zÀ-ɏ\u0300-\u036füÜ' ]+?)\s*[:：]\s*([^\u3400-\u9fff]*)/g, mt, cacTu = [];
+      while ((mt = reTu.exec(t))) cacTu.push(mt);
+      if (cacTu.length && cacTu[0].index === 0 && cacTu.reduce(function (n, x) { return n + x[0].length; }, 0) >= t.length * 0.9) {
+        cacTu.forEach(function (x) {
+          var p = layBinhAm(x[2], demHan(x[1]));
+          mucMoi(x[1], p && p.du ? p.py : null, x[3].replace(/[,，;；.。\s]+$/, "").trim(), true);
+        });
+        cuoi = null; return;
+      }
+      // phần chữ Hán: tới chữ Latin đầu tiên
+      var i = 0, zh = "";
+      while (i < t.length && !/[A-Za-zÀ-ɏ]/.test(t[i])) { zh += t[i]; i++; }
+      zh = zh.trim();
+      var con = t.slice(i).trim(), py = null, vi = "";
+      if (con) {
+        var p = layBinhAm(con, demHan(zh));
+        if (p && p.du) { py = p.py; vi = p.con.trim(); } else vi = con;
+      }
+      // dòng toàn chữ Hán nối tiếp đoạn chữ Hán trước (đoạn văn bị ngắt dòng) thì gộp
+      mucMoi(zh, py, vi, cheDoTu);
+      return;
+    }
+    // dòng không có chữ Hán ở đầu: bính âm hoặc tiếng Việt của mục trước
+    if (!cuoi) {
+      var gon = function (x) { return boDau(x).s.replace(/[^a-z\u00c0-\u1ef9]/g, ""); }, g = gon(t);
+      var lap = cau.concat(tu).some(function (m) { return (m.py && gon(m.py.join("")) === g) || (m.vi && gon(m.vi) === g); });
+      bao.push((lap ? "Bỏ qua dòng lặp lại: " : "Bỏ qua dòng không gắn được với câu nào: ") + t.slice(0, 60)); return;
+    }
+    if (!cuoi.py) {
+      var can = demHan(cuoi.zh), p2 = layBinhAm(t, can);
+      if (p2 && p2.du) { cuoi.py = p2.py; if (p2.con) cuoi.vi = (cuoi.vi ? cuoi.vi + " " : "") + p2.con; return; }
+      // bính âm chỉ viết được một phần câu rồi sang tiếng Việt: giữ phần thầy viết, phần thiếu máy điền
+      if (p2 && p2.py.length >= Math.max(2, can / 3) && CHU_VIET.test(p2.con.normalize("NFD"))) {
+        cuoi.py = p2.py; cuoi.vi = (cuoi.vi ? cuoi.vi + " " : "") + p2.con;
+        bao.push("Câu \"" + cuoi.zh + "\": bính âm trong file thiếu " + (can - p2.py.length) + " chữ cuối, máy điền thêm. Tiếng Việt có thể cũng thiếu.");
+        return;
+      }
+    }
+    if (cuoi.py && !cuoi.vi && layBinhAm(t, 3) && layBinhAm(t, 3).du && !CHU_VIET.test(t.normalize("NFD"))) {
+      bao.push("Bỏ qua dòng bính âm lặp lại: " + t.slice(0, 60)); return;
+    }
+    if (cuoi.vi && cuoi.py) { bao.push("Bỏ qua dòng thừa (câu đã đủ bính âm và tiếng Việt): " + t.slice(0, 60)); return; }
+    cuoi.vi = (cuoi.vi ? cuoi.vi + " " : "") + t;
+  }
+  khoi.forEach(function (b) {
+    if (b.k === "dong") return xuLyDong(b.t);
+    // bảng: hàng có ô đầu là chữ Hán -> từ vựng (Chữ Hán | Bính âm | Nghĩa)
+    b.hang.forEach(function (h) {
+      var o = h.map(function (x) { return String(x || "").replace(/\s+/g, " ").trim(); });
+      var iz = o.findIndex(function (x) { return x && laHan(x[0]); });
+      if (iz < 0) return;
+      var zh = o[iz].replace(/[，,。\s]+$/, ""), py = null, vi = "";
+      o.forEach(function (x, j) {
+        if (j === iz || !x) return;
+        var p = layBinhAm(x.replace(/[，。]/g, " "), demHan(zh));
+        if (!py && p && p.du && !p.con) py = p.py; else if (!vi) vi = x;
+      });
+      var muc = mucMoi(zh, py, vi.replace(/^[,，\s]+/, ""), true);
+      if (!vi) muc.thieuVi = true;
+    });
+    cuoi = null;
+  });
+  // câu dài nhiều câu nhỏ: cắt thành từng câu nếu bính âm và tiếng Việt khớp số câu
+  var cauRa = [];
+  cau.forEach(function (c) {
+    var zc = catCauHan(c.zh);
+    if (zc.length > 1 && demHan(c.zh) > 30) {
+      var vc = catCauViet(c.vi);
+      if (!c.vi || vc.length === zc.length) {
+        var pc = c.py ? catCauPy(c.py, zc) : null;
+        zc.forEach(function (z, i) { cauRa.push({ zh: z.trim(), py: pc ? pc[i] : null, vi: c.vi ? vc[i] : "" }); });
+        return;
+      }
+    }
+    cauRa.push(c);
+  });
+  return { cau: cauRa, tu: tu, bao: bao };
+}
+
+/* ---------- 3. điền chú âm Đài Loan, bính âm, danh sách thầy duyệt ---------- */
+// chọn âm cho từng chữ của một câu; tra từ dài nhất trước
+function dienAm(muc, td) {
+  // muc.chu có sẵn (bài nạp từ trước, đã ghép chữ với bính âm) thì dùng luôn, chỉ điền thêm chú âm
+  var chu = muc.chu ? muc.chu.map(function (x) { return [x[0], x[1] || ""]; }) : ghepChu(muc.zh, muc.py), han = [], duyet = [];
+  chu.forEach(function (x, i) { if (laHan(x[0])) han.push(i); });
+  var tuPhu = {};  // vị trí chữ Hán -> các âm của từ đang phủ chữ đó
+  for (var a = 0; a < han.length;) {
+    var trung = 0;
+    for (var L = Math.min(td.dai, han.length - a); L >= 2; L--) {
+      if (han[a + L - 1] - han[a] !== L - 1) continue;  // từ không được cắt ngang dấu câu
+      var w = ""; for (var j = 0; j < L; j++) w += chu[han[a + j]][0];
+      var amW = td.W[w] || td.W[chuan(w)];
+      if (amW) { for (j = 0; j < L; j++) tuPhu[han[a + j]] = { w: w, am: amW.map(function (r) { return r.split(" ")[j]; }) }; trung = L; break; }
+    }
+    a += trung || 1;
+  }
+  han.forEach(function (i) {
+    var c = chu[i][0], pyThay = chu[i][1], cacAm = (td.C[c] || []).slice(), tp = tuPhu[i];
+    if (tp) tp.am.slice().reverse().forEach(function (r) { cacAm = [r].concat(cacAm.filter(function (x) { return x !== r; })); });
+    var chon = null, can = false;
+    if (pyThay && pyThay !== "r") {
+      var b = boDau(pyThay), khop = cacAm.filter(function (z) { return tachZy(z).s === b.s; });
+      chon = khop.filter(function (z) { return tachZy(z).t === b.t; })[0] || khop[0] || null;
+      // thanh khác bính âm thầy viết (trừ 一 不 biến thanh và thanh nhẹ): sách Đài Loan đọc khác, ghi lại để thầy biết
+      if (chon && tachZy(chon).t !== b.t && b.t !== 5 && c !== "一" && c !== "不")
+        duyet.push({ chu: c, vi_tri: i, ly_do: "khac_thanh", py_thay: pyThay, zy: chon, tu: tp && tp.w });
+      if (!chon && cacAm.length) { chon = cacAm[0]; duyet.push({ chu: c, vi_tri: i, ly_do: "lech", py_thay: pyThay, zy: chon, chon: cacAm, tu: tp && tp.w }); }
+      if (!chon) chon = ZYB[b.s] ? (b.t === 5 ? "˙" : "") + ZYB[b.s] + (b.t > 1 && b.t < 5 ? " ˊˇˋ".charAt(b.t - 1) : "") : "";
+    } else if (pyThay === "r") {
+      chon = "ㄦ";
+    } else {
+      chon = cacAm[0] || "";
+      var khac = (td.C[c] || []).filter(function (z) { return tachZy(z).s !== tachZy(chon).s; });
+      can = !tp && khac.length > 0 && !/^[了著得還都的們麼嗎吧呢啊]$/.test(c);
+      if (can) duyet.push({ chu: c, vi_tri: i, ly_do: "nhieu_am", zy: chon, chon: td.C[c] });
+      if (!cacAm.length) duyet.push({ chu: c, vi_tri: i, ly_do: "khong_co", zy: "" });
+    }
+    chu[i] = [c, pyThay || zyRaPy(chon), chon];
+  });
+  return { chu: chu, duyet: duyet };
+}
+
+/* xuLy(khoi, td) -> bài đủ 4 thứ + danh sách thầy duyệt + lời báo */
+function xuLy(khoi, td) {
+  var bai = tachBai(khoi), duyet = [], gian = [], nghia = {};
+  // từ vựng bỏ trống nghĩa mà chỗ khác trong bài đã có nghĩa thì lấy nghĩa đó (vẫn là chữ của thầy, không phải máy dịch)
+  bai.tu.forEach(function (m) { if (m.vi && !nghia[m.zh]) nghia[m.zh] = m.vi; });
+  bai.tu.forEach(function (m) { if (!m.vi && nghia[m.zh]) m.vi = nghia[m.zh]; });
+  function lam(ds, phan) {
+    return ds.map(function (m, k) {
+      var r = dienAm(m, td);
+      r.duyet.forEach(function (d) { d.phan = phan; d.muc = k; d.cau = m.zh; duyet.push(d); });
+      for (var c of m.zh) if (GIAN_THE.indexOf(c) >= 0 && gian.indexOf(c) < 0) gian.push(c);
+      var du = m.py && m.py.length === r.chu.filter(function (x) { return x[1] && x[1] !== "r"; }).length;
+      return { zh: m.zh, py: du ? m.py.join(" ") : r.chu.filter(function (x) { return x[1]; }).map(function (x) { return x[1]; }).join(" "),
+               vi: m.vi, vi_may: !m.vi || undefined, py_may: !du || undefined, chu: r.chu };
+    });
+  }
+  var cau = lam(bai.cau, "cau"), tu = lam(bai.tu, "tu");
+  if (gian.length) bai.bao.push("Có chữ giản thể: " + gian.join(" ") + ". Thầy xem lại file gốc.");
+  return { cau: cau, tu: tu, duyet: duyet, bao: bai.bao };
+}
+
+var API = { TuDien: TuDien, docDocx: docDocx, docChu: docChu, tachBai: tachBai, dienAm: dienAm, xuLy: xuLy,
+            boDau: boDau, tachZy: tachZy, zyRaPy: zyRaPy, datDau: datDau, layBinhAm: layBinhAm, tachAmTiet: tachAmTiet };
+if (typeof module !== "undefined" && module.exports) module.exports = API; else goc.TAPDOC_XL = API;
+})(typeof window !== "undefined" ? window : globalThis);
