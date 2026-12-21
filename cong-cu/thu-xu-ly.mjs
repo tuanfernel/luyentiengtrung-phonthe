@@ -69,5 +69,14 @@ thu("pyRaZy('lǜ') = ㄌㄩˋ", X.pyRaZy && X.pyRaZy("lǜ") === "ㄌㄩˋ");
   thu("thẻ vốn đủ chữ, sửa xong vẫn không tô vàng", !bai.muc[1].vang);
 }
 
+// 6. Dấu phiên bản trong app/index.html phải khớp các file phần quản lý, không thì iPad dùng bản cũ đang giữ trong bộ nhớ đệm
+{
+  const { createHash } = await import("crypto");
+  const dau = f => createHash("md5").update(fs.readFileSync(path.join(goc, "app", f))).digest("hex").slice(0, 4);
+  const can = ["quan-ly.js", "xu-ly.js", "tu-dien/tw.txt"].map(dau).join("");
+  const co = (fs.readFileSync(path.join(goc, "app", "index.html"), "utf8").match(/TAPDOC_PB="([^"]*)"/) || [])[1];
+  thu("dấu phiên bản trong index.html khớp file (cần " + can + ", đang " + co + "; chạy: python3 cong-cu/nap-buoi.py --chi-index)", co === can);
+}
+
 console.log(hong ? `${hong} chỗ SAI` : "Tất cả đúng");
 process.exit(hong ? 1 : 0);

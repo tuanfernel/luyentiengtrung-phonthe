@@ -39,6 +39,10 @@ function napScript(src) {
 function napXuLy() {
   if (TD) return Promise.resolve();
   return (window.TAPDOC_XL ? Promise.resolve() : napScript("xu-ly.js?v=" + (APP.phienBan || "1"))).then(function () {
+    // máy còn giữ bộ xử lý cũ (thiếu phần AI) thì tải lại bản mới, bỏ qua bộ nhớ đệm
+    if (window.TAPDOC_XL && window.TAPDOC_XL.suaThe) return;
+    return napScript("xu-ly.js?v=" + Date.now());
+  }).then(function () {
     X = window.TAPDOC_XL;
     return fetch("tu-dien/tw.txt?v=" + (APP.phienBan || "1")).then(function (r) { if (!r.ok) throw new Error("Không tải được bảng chú âm Đài Loan."); return r.text(); });
   }).then(function (t) { TD = X.TuDien(t); });
@@ -379,7 +383,7 @@ function napBai(f) {
     if (nguon.loai !== "pdf") return Promise.resolve(X.docDocx(nguon.buf)).then(function (khoi) { return X.xuLy(khoi, TD); });
     return docPdf(nguon.buf).then(function (chu) {
       buoc("doc", "xong", chu.split(/\r?\n/).length + " dòng chữ · file PDF, nhờ AI xếp lại thành thẻ");
-      return aiXepBai(chu).catch(function (e) {
+      return Promise.resolve().then(function () { return aiXepBai(chu); }).catch(function (e) {
         if (e.st === 401) throw e;
         buoc("ai", "loi", esc(e.message)); buoc("dem", "loi", "bỏ qua, dùng cách đọc thường");
         var kq = X.xuLy(X.docChu(chu), TD);
