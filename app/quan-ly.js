@@ -111,13 +111,18 @@ function manThem() {
   if (nhap.maCu && !napLai) nhap = { tab: nhap.tab };
   man(napLai ? "Nạp lại buổi học" : "Thêm buổi học",
     (napLai ? '<div class="dang-nap-lai">Nạp lại buổi <b>' + esc(APP.ngayVN(napLai.x.ngay)) + "</b>. Bài mới sẽ thay bài cũ khi anh bấm Lưu ở bước xem lại." +
-      (nhap.tab === "file" ? " Bài này nạp từ file trên máy, anh chọn lại file đã sửa." : "") + ' <button id="q-bo-nap-lai">Thôi, thêm buổi mới</button></div>' : "") +
-    '<div class="tab" role="tablist"><button data-t="link">Dán link</button><button data-t="file">Chọn file Word, PDF</button></div>' +
+      (nhap.tab === "file" ? " Bài này nạp từ file trên máy, anh chọn lại file đã sửa." : nhap.tab === "chu" ? " Chữ đã dán của bài cũ có sẵn trong ô, anh sửa rồi bấm Nạp bài." : "") + ' <button id="q-bo-nap-lai">Thôi, thêm buổi mới</button></div>' : "") +
+    '<div class="tab" role="tablist"><button data-t="link">Dán link</button><button data-t="file">Chọn file</button><button data-t="chu">Dán chữ</button></div>' +
     '<div id="q-o-link"><label for="q-link">Link bài học</label><input id="q-link" type="url" inputmode="url" placeholder="https://...">' +
     '<div class="nguon"><span>OneDrive</span><span>Google Drive</span><span>Google Doc</span><span>file .docx</span><span>file .pdf</span></div>' +
     '<div class="goi-y">Link phải để chế độ "ai có link đều xem được".</div></div>' +
     '<div id="q-o-file"><label for="q-file">File bài học</label><input id="q-file" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">' +
     '<div class="goi-y">File Word (.docx) hoặc PDF có chữ (không phải PDF chụp ảnh).</div></div>' +
+    '<div id="q-o-chu"><label for="q-chu">Chữ của bài học</label><textarea id="q-chu" class="o-dan" rows="7"></textarea>' +
+    '<div class="dem-dan"><span id="q-dem"></span><span>Bấm giữ trong ô rồi chọn Dán</span></div>' +
+    '<div class="goi-y">Dán chữ anh soạn trong Zalo, Messenger, Word, Google Doc hay trang web. File PDF thì anh dùng thẻ Chọn file. Bài cần có chữ Hán phồn thể; bính âm, tiếng Việt có thì giữ, thiếu thì máy điền.</div>' +
+    '<label class="cong-tac ai"><span class="chu"><b>Nhờ AI xếp <span class="nhan-ai">AI</span></b><small>Bật khi chữ dán lộn xộn, không theo mẫu. Để tắt thì app đọc theo cách thường.</small></span><input type="checkbox" id="q-ai"><span class="nut-gat" aria-hidden="true"></span></label>' +
+    '<div class="goi-y ai" id="q-ai-nho">AI sẽ xếp lại thành thẻ, rồi em đếm chữ Hán từng thẻ so với chữ anh dán. Thẻ nào thiếu chữ thì tô vàng để anh sửa tay. Mỗi ngày dùng được khoảng 2 file cỡ 20 trang.</div></div>' +
     '<label for="q-ngay">Ngày buổi học</label><input id="q-ngay" type="date">' +
     '<label for="q-td">Tiêu đề buổi học</label><input id="q-td" type="text" placeholder="Ví dụ: Bài 2, luyện công buổi sáng">' +
     '<label for="q-gc">Ghi chú (không bắt buộc)</label><textarea id="q-gc" rows="2"></textarea>' +
@@ -125,24 +130,52 @@ function manThem() {
     '<div class="ql-dong">🔓 Đang ở chế độ quản lý · <button id="q-khoa">Khoá lại</button></div>');
   $("#q-link").value = nhap.link || ""; $("#q-ngay").value = nhap.ngay || homNay();
   $("#q-td").value = nhap.tieude || ""; $("#q-gc").value = nhap.ghichu || "";
+  $("#q-chu").value = nhap.chu || ""; $("#q-ai").checked = !!nhap.ai;
+  var veDem = function () {
+    var d = demDan($("#q-chu").value), ai = $("#q-ai").checked, el = $("#q-dem");
+    el.className = d.han ? "" : "chua";
+    el.textContent = d.han ? "✓ " + (ai ? "" : d.dong + " câu tiếng Trung · ") + d.han + " chữ Hán" : $("#q-chu").value.trim() ? "Chưa thấy chữ Hán trong chữ anh dán" : "";
+    $("#q-ai-nho").style.display = ai ? "" : "none";
+  };
+  $("#q-chu").oninput = veDem; $("#q-ai").onchange = veDem; veDem();
   var veTab = function () {
     CS.querySelectorAll(".tab button").forEach(function (b) { b.classList.toggle("chon", b.dataset.t === nhap.tab); b.setAttribute("aria-selected", b.dataset.t === nhap.tab); });
     $("#q-o-link").style.display = nhap.tab === "link" ? "" : "none"; $("#q-o-file").style.display = nhap.tab === "file" ? "" : "none";
+    $("#q-o-chu").style.display = nhap.tab === "chu" ? "" : "none";
   };
   CS.querySelectorAll(".tab button").forEach(function (b) { b.onclick = function () { nhap.tab = b.dataset.t; veTab(); }; });
   veTab();
   $("#q-khoa").onclick = khoa;
   if (napLai) $("#q-bo-nap-lai").onclick = function () { nhap = { tab: nhap.tab }; manThem(); };
   $("#q-nap").onclick = function () {
-    var f = { tab: nhap.tab, link: $("#q-link").value.trim(), file: $("#q-file").files[0], ngay: $("#q-ngay").value, tieude: $("#q-td").value.trim(), ghichu: $("#q-gc").value.trim(), maCu: nhap.maCu, an: nhap.an };
-    nhap = { tab: f.tab, link: f.link, ngay: f.ngay, tieude: f.tieude, ghichu: f.ghichu, maCu: f.maCu, an: f.an };
+    var f = { tab: nhap.tab, link: $("#q-link").value.trim(), file: $("#q-file").files[0], chu: $("#q-chu").value, ai: $("#q-ai").checked,
+              ngay: $("#q-ngay").value, tieude: $("#q-td").value.trim(), ghichu: $("#q-gc").value.trim(), maCu: nhap.maCu, an: nhap.an };
+    nhap = { tab: f.tab, link: f.link, chu: f.chu, ai: f.ai, ngay: f.ngay, tieude: f.tieude, ghichu: f.ghichu, maCu: f.maCu, an: f.an };
     if (f.tab === "link" && !/^https:\/\/\S+$/i.test(f.link)) return bao($("#q-bao"), "Anh dán link bắt đầu bằng https:// giúp em.");
     if (f.tab === "file" && !f.file) return bao($("#q-bao"), "Anh chọn file Word hoặc PDF giúp em.");
     if (f.tab === "file" && !/\.(docx|pdf)$/i.test(f.file.name)) return bao($("#q-bao"), "Em chỉ đọc được file .docx hoặc .pdf.");
+    if (f.tab === "chu") { var loiDan = kiemDan(f.chu); if (loiDan) return bao($("#q-bao"), loiDan); }
     if (!f.ngay) return bao($("#q-bao"), "Anh chọn ngày buổi học giúp em.");
-    if (f.tab === "link") f.file = null; else f.link = "";
+    if (f.tab !== "file") f.file = null;
+    if (f.tab !== "link") f.link = "";
+    if (f.tab !== "chu") { f.chu = ""; f.ai = false; }
     napBai(f);
   };
+}
+
+// chữ anh dán: đếm chữ Hán và số dòng có chữ Hán (mỗi dòng như vậy thường là một câu)
+// AI so thẻ với chữ gốc: file gốc, hay chữ anh dán
+var tenGoc = "file gốc";
+var HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g, DAN_TOI_DA = 200000;
+function demDan(s) {
+  s = String(s || "");
+  return { han: (s.match(HAN) || []).length, dong: s.split(/\r?\n/).filter(function (d) { return (d.match(HAN) || []).length; }).length };
+}
+function kiemDan(s) {
+  if (!String(s || "").trim()) return "Anh dán chữ của bài học vào ô giúp em.";
+  if (!demDan(s).han) return "Chưa thấy chữ Hán trong chữ anh dán. Bài cần có chữ Hán phồn thể.";
+  if (s.length > DAN_TOI_DA) return "Chữ dán dài quá (hơn 200.000 ký tự). Anh chia thành vài buổi giúp em.";
+  return "";
 }
 
 /* ---------- 3. nạp bài ---------- */
@@ -307,7 +340,7 @@ function aiXepBai(chu) {
     var i = hang.shift();
     return goiAiLai(khuc[i].dong.join("\n")).then(function (d) {
       var ds = d.the || [], rac = X.khopThe(ds, khuc[i]);
-      if (rac.length) bao.push("AI bỏ qua " + rac.length + " dòng chữ Hán ở đầu phần " + (i + 1) + ' ("' + trich(rac[0]) + '"). Anh xem lại file gốc chỗ này.');
+      if (rac.length) bao.push("AI bỏ qua " + rac.length + " dòng chữ Hán ở đầu phần " + (i + 1) + ' ("' + trich(rac[0]) + '"). Anh xem lại " + tenGoc + " chỗ này.');
       ketQua[i] = ds; xong++;
       soMuc += ds.filter(function (t) { return t.loai === "muc"; }).length;
       buoc("ai", "dang", "Phần " + xong + " / " + khuc.length + " · đã xếp " + soMuc + " mục"); thanh(0.12 + 0.3 * xong / khuc.length);
@@ -318,7 +351,7 @@ function aiXepBai(chu) {
     var ds = [].concat.apply([], ketQua);
     buoc("ai", "xong", khuc.length + " phần · " + ds.length + " thẻ");
     // thẻ thiếu chữ: đưa riêng đoạn gốc của thẻ cho AI làm lại một lần, khá hơn thì thay
-    buoc("dem", "dang", "so từng thẻ với file gốc...");
+    buoc("dem", "dang", "so từng thẻ với " + tenGoc + "...");
     var chung = {}; ds.forEach(function (t) { if (t._k && t._k.tu >= 0) chung[t._k.tu] = (chung[t._k.tu] || 0) + 1; });
     var lamLai = ds.filter(function (t) { return t._k && t._k.vang && t._k.dong.length && chung[t._k.tu] === 1; }).slice(0, AI_LAM_LAI);
     var viec = Promise.resolve(), daLam = 0, kha = 0;
@@ -336,7 +369,7 @@ function aiXepBai(chu) {
     return viec.then(function () {
       var kq = X.xepAi(ds, TD), vang = kq.muc.filter(function (m) { return m.vang; }).length;
       if (kha) bao.unshift("AI làm lại " + kha + " thẻ thiếu chữ cho đủ.");
-      if (vang) bao.unshift(vang + " thẻ chữ Hán chưa khớp với file gốc (có thể AI làm rơi chữ). Máy tô vàng để anh xem.");
+      if (vang) bao.unshift(vang + " thẻ chữ Hán chưa khớp với " + tenGoc + " (có thể AI làm rơi chữ). Máy tô vàng để anh xem.");
       kq.bao = bao; kq.ai = true; kq.dongGoc = chu.split(/\r?\n/).length;
       buoc("dem", "xong", vang ? vang + " thẻ cần anh xem" : "thẻ nào cũng đủ chữ");
       return kq;
@@ -373,31 +406,38 @@ function thuGiong(b, tienDo) {
 }
 function napBai(f) {
   dangNap = true; manNap(); thanh(0.03);
-  buoc("tai", "dang", f.file ? esc(f.file.name) : "từ link");
+  var laDan = f.tab === "chu"; tenGoc = laDan ? "chữ anh dán" : "file gốc";
+  buoc("tai", "dang", f.file ? esc(f.file.name) : laDan ? "chữ anh dán" : "từ link");
   var nguon;
-  napXuLy().then(function () { return taiNguon(f); }).then(function (kq) {
-    nguon = kq;
-    buoc("tai", "xong", esc(nguon.ten) + " · " + Math.max(1, Math.round(nguon.buf.byteLength / 1024)) + " KB"); thanh(0.1);
-    buoc("doc", "dang");
-    // Word, Google Doc: cách đọc chuẩn. PDF (file lạ): nhờ AI xếp, AI lỗi thì quay về cách đọc chuẩn
-    if (nguon.loai !== "pdf") return Promise.resolve(X.docDocx(nguon.buf)).then(function (khoi) { return X.xuLy(khoi, TD); });
-    return docPdf(nguon.buf).then(function (chu) {
-      buoc("doc", "xong", chu.split(/\r?\n/).length + " dòng chữ · file PDF, nhờ AI xếp lại thành thẻ");
-      return Promise.resolve().then(function () { return aiXepBai(chu); }).catch(function (e) {
-        if (e.st === 401) throw e;
-        buoc("ai", "loi", esc(e.message)); buoc("dem", "loi", "bỏ qua, dùng cách đọc thường");
-        var kq = X.xuLy(X.docChu(chu), TD);
-        kq.bao = ["AI chưa xếp được nên em đọc file theo cách thường: " + e.message].concat(kq.bao || []);
-        return kq;
-      });
+  // nhờ AI xếp, AI lỗi thì quay về cách đọc thường
+  var quaAi = function (chu, ghi) {
+    buoc("doc", "xong", chu.split(/\r?\n/).length + " dòng chữ · " + ghi);
+    return Promise.resolve().then(function () { return aiXepBai(chu); }).catch(function (e) {
+      if (e.st === 401) throw e;
+      buoc("ai", "loi", esc(e.message)); buoc("dem", "loi", "bỏ qua, dùng cách đọc thường");
+      var kq = X.xuLy(X.docChu(chu), TD);
+      kq.bao = ["AI chưa xếp được nên em đọc theo cách thường: " + e.message].concat(kq.bao || []);
+      return kq;
     });
+  };
+  napXuLy().then(function () { return laDan ? { chu: f.chu, loai: "chu", ten: "Chữ anh dán" } : taiNguon(f); }).then(function (kq) {
+    nguon = kq;
+    buoc("tai", "xong", laDan ? "chữ anh dán · " + demDan(f.chu).han + " chữ Hán" : esc(nguon.ten) + " · " + Math.max(1, Math.round(nguon.buf.byteLength / 1024)) + " KB"); thanh(0.1);
+    buoc("doc", "dang");
+    // chữ dán: đọc thường, anh bật công tắc thì nhờ AI xếp
+    if (laDan) return f.ai ? quaAi(f.chu, "chữ anh dán, nhờ AI xếp lại thành thẻ") : X.xuLy(X.docChu(f.chu), TD);
+    // Word, Google Doc: cách đọc chuẩn. PDF (file lạ): nhờ AI xếp
+    if (nguon.loai !== "pdf") return Promise.resolve(X.docDocx(nguon.buf)).then(function (khoi) { return X.xuLy(khoi, TD); });
+    return docPdf(nguon.buf).then(function (chu) { return quaAi(chu, "file PDF, nhờ AI xếp lại thành thẻ"); });
   }).then(function (kq) {
-    if (!kq.cau.length && !kq.tu.length) throw new Error("Không thấy câu tiếng Trung nào trong file. File cần có chữ Hán phồn thể.");
+    if (!kq.cau.length && !kq.tu.length) throw new Error("Không thấy câu tiếng Trung nào trong " + (laDan ? "chữ anh dán" : "file") + ". Bài cần có chữ Hán phồn thể.");
     // chưa có máy dịch: câu thiếu tiếng Việt để trống, không gắn nhãn
     kq.cau.concat(kq.tu).forEach(function (m) { if (m.vi_may) { delete m.vi_may; m.vi = m.vi || ""; } });
     ban = { ma: f.ngay.replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 6), ngay: f.ngay, tieude: f.tieude, ghichu: f.ghichu,
             nguon: f.link || nguon.ten, cau: kq.cau, tu: kq.tu, muc: kq.muc, am: {}, _duyet: kq.duyet, _bao: kq.bao || [], _tieng: {},
             _maCu: f.maCu || null, an: !!f.an, _ai: !!kq.ai };
+    // giữ nguyên chữ anh dán để sau này bấm ✏️ sửa rồi nạp lại
+    if (laDan) { ban.chu_dan = f.chu; if (f.ai) ban.dan_ai = true; }
     if (!kq.ai) buoc("doc", "xong", kq.muc ? kq.cau.length + " mục" : kq.cau.length + " câu, " + kq.tu.length + " từ vựng");
     buoc("am", "xong", (kq.ai ? "theo sách Đài Loan, bính âm có trong file giữ nguyên, chỗ thiếu máy điền" : "theo sách Đài Loan, bính âm giữ đúng như anh viết") +
       (kq.duyet.length ? " · " + kq.duyet.length + " chữ cần xem lại" : ""));
@@ -427,7 +467,7 @@ function veThe(m) {
   });
   var dau = '<div class="dau-the">' + (mm.so ? '<span class="so">' + mm.so + "</span>" : "") +
     (tu ? '<span class="tu">' + esc(tu.zh) + '</span><span class="py">' + esc(tu.py) + '</span><span class="nghia">' + esc(tu.vi) + "</span>" : "") + "</div>";
-  var dem = mm.vang ? '<div class="dem">Thẻ có <b>' + demThe(m) + "</b> chữ Hán, file gốc có <b>" + mm.tong + "</b>" +
+  var dem = mm.vang ? '<div class="dem">Thẻ có <b>' + demThe(m) + "</b> chữ Hán, " + tenGoc + " có <b>" + mm.tong + "</b>" +
     (mm.thieu ? " · thiếu " + mm.thieu + " chữ" : "") + (mm.thua ? " · thừa " + mm.thua + " chữ" : "") + '<button class="nut-nho" data-sua-the="' + m + '">Sửa tay</button></div>' : "";
   return '<div class="the-xem' + (mm.vang ? " vang" : "") + '">' + dau + dong + dem + "</div>";
 }
@@ -459,7 +499,7 @@ function manSuaThe(m) {
   CS.innerHTML = '<div class="dau"><button class="lui" id="q-lui">‹ Xem lại</button><h2 id="pp-td">Sửa tay ' + (mm.so ? "mục " + mm.so : "thẻ") + (tu ? " · " + esc(tu.zh) : "") + '</h2><button class="x" aria-label="Đóng" title="Đóng">×</button></div>' +
     '<div class="hai-cot"><div class="cot goc"><h3>📄 Dòng gốc trong file</h3><ol class="dong-goc">' +
     goc.map(function (t, i) { var h = hanDoan(t); return '<li data-i="' + i + '"' + (h ? ' class="co-han"' : "") + "><div>" + '<span class="nhan-roi">AI làm rơi dòng này</span>' + (h ? '<span class="zh">' + esc(t) + "</span>" : esc(t)) + "</div></li>"; }).join("") +
-    '</ol><button class="nut-dan" id="q-dan">Dán phần thiếu vào ' + (ks.length > 1 ? "ví dụ" : "thẻ") + ' →</button><div class="goi-y">Chạm vào dòng gốc để chọn hay bỏ chọn dòng cần dán. Hoặc anh tự chép, chỉ cần số chữ Hán khớp với file gốc.</div></div>' +
+    '</ol><button class="nut-dan" id="q-dan">Dán phần thiếu vào ' + (ks.length > 1 ? "ví dụ" : "thẻ") + ' →</button><div class="goi-y">Chạm vào dòng gốc để chọn hay bỏ chọn dòng cần dán. Hoặc anh tự chép, chỉ cần số chữ Hán khớp với ' + tenGoc + '.</div></div>' +
     '<div class="cot"><div class="dem-lon" id="q-dem"></div>' +
     ks.map(function (k, j) {
       var c = ban.cau[k], laTu = c.l === "tu";
@@ -477,7 +517,7 @@ function manSuaThe(m) {
     var k = X.soHan(goc, hanNhap()), el = $("#q-dem");
     el.className = "dem-lon" + (k.vang ? "" : " du");
     el.innerHTML = (k.vang ? "⚠️" : "✅") + " <span>Chữ Hán: <b>" + k.co + " / " + k.tong + "</b>" + (k.thieu ? " · còn thiếu " + k.thieu + " chữ" : "") + (k.thua ? " · thừa " + k.thua + " chữ" : "") +
-      (!k.thieu && !k.thua ? " · khớp file gốc" : "") + '</span><button class="nut-nho dan-dt" id="q-dan2">Dán phần thiếu</button>';
+      (!k.thieu && !k.thua ? " · khớp " + tenGoc : "") + '</span><button class="nut-nho dan-dt" id="q-dan2">Dán phần thiếu</button>';
     $("#q-dan2").onclick = dan;
     CS.querySelectorAll(".dong-goc li").forEach(function (li) { li.classList.toggle("roi", k.roi.indexOf(+li.dataset.i) >= 0); });
     CS.querySelectorAll(".o-sua").forEach(function (o) { o.classList.toggle("vang", k.vang && +o.dataset.j === oDan); });
@@ -598,6 +638,7 @@ function luu() {
     // thẻ đã đủ chữ thì không cần giữ dòng gốc nữa
     if (b.muc) luuBai.muc = b.muc.map(function (m) { if (m.vang || !m.goc) return m; var o = Object.assign({}, m); delete o.goc; delete o.thieu; delete o.thua; delete o.tong; return o; });
     if (b.an) luuBai.an = true;
+    if (b.chu_dan) { luuBai.chu_dan = b.chu_dan; if (b.dan_ai) luuBai.dan_ai = true; }
     return goi("bai", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(luuBai) }).then(function () { return luuBai; });
   }).then(function (luuBai) {
     // nạp lại: bài mới đã lưu xong mới bỏ bài cũ (kèm tiếng đọc cũ)
@@ -631,22 +672,45 @@ function manSua(ma) {
     '<label for="q-td">Tiêu đề buổi học</label><input id="q-td" type="text" placeholder="Ví dụ: Bài 2, luyện công buổi sáng">' +
     '<label for="q-gc">Ghi chú</label><textarea id="q-gc" rows="2"></textarea>' +
     '<label class="cong-tac"><span class="chu"><b>Ẩn với học viên</b><small>Học viên không thấy buổi này. Bật lại lúc nào cũng được.</small></span><input type="checkbox" id="q-an"><span class="nut-gat" aria-hidden="true"></span></label>' +
-    '<label>File gốc</label><div class="file-goc" id="q-nguon">' + esc(rutGon(nguon) || "Đang xem...") + "</div>" +
-    '<button class="nut-luu vien" id="q-nap-lai">Nạp lại từ file gốc</button><div class="goi-y">Dùng khi anh vừa sửa chữ trong file Word hay Google Doc.</div>' +
+    '<div id="q-o-nguon"><label>File gốc</label><div class="file-goc" id="q-nguon">' + esc(rutGon(nguon) || "Đang xem...") + "</div>" +
+    '<button class="nut-luu vien" id="q-nap-lai">Nạp lại từ file gốc</button><div class="goi-y">Dùng khi anh vừa sửa chữ trong file Word hay Google Doc.</div></div>' +
     '<button class="nut-luu" id="q-luu-sua">Lưu thay đổi</button><div class="pp-bao" id="q-bao"></div>' +
     '<button class="nut-xoa" id="q-xoa">Xoá buổi này</button>');
   $("#q-ngay").value = x.ngay || ""; $("#q-td").value = x.tieude || ""; $("#q-gc").value = x.ghichu || ""; $("#q-an").checked = !!x.an;
-  // bài trên máy chủ chưa mở lần nào: lấy đường file gốc từ bài
-  if (!nguon && !t.goc) goi("bai/" + encodeURIComponent(ma)).then(function (r) { return r.json(); }).then(function (b) {
+  // bài nạp bằng chữ dán: hiện lại chữ đã dán để sửa ngay rồi nạp lại
+  var dan = null;
+  var veDan = function (b) {
+    if (!b || typeof b.chu_dan !== "string" || !$("#q-o-nguon")) return;
+    dan = { ai: !!b.dan_ai };
+    $("#q-o-nguon").innerHTML = '<label for="q-chu-sua">Nguồn bài</label><div class="file-goc">📋 Chữ anh dán · ' + demDan(b.chu_dan).han + " chữ Hán · " +
+      (dan.ai ? "nhờ AI xếp" : "đọc theo cách thường") + "</div>" +
+      '<textarea id="q-chu-sua" class="o-dan thap"></textarea>' +
+      '<button class="nut-luu vien" id="q-nap-lai">Nạp lại từ chữ đã dán</button>' +
+      '<div class="goi-y">Anh sửa chữ ngay trong ô trên rồi bấm nạp lại: em điền lại chú âm, thu lại giọng, cho anh xem lại trước khi lưu.</div>';
+    $("#q-chu-sua").value = b.chu_dan;
+    $("#q-nap-lai").onclick = napLai;
+  };
+  // bài trên máy chủ chưa mở lần nào: lấy đường file gốc (hay chữ đã dán) từ bài
+  if (t.bai) veDan(t.bai);
+  if (!t.bai && !t.goc) goi("bai/" + encodeURIComponent(ma)).then(function (r) { return r.json(); }).then(function (b) {
     nguon = b.nguon || ""; var el = $("#q-nguon"); if (el) el.textContent = rutGon(nguon) || "Không ghi file gốc.";
+    veDan(b);
   }).catch(function () { var el = $("#q-nguon"); if (el) el.textContent = "Chưa xem được file gốc."; });
   else if (!nguon) $("#q-nguon").textContent = "Không ghi file gốc.";
   var doc = function () { return { ma: ma, ngay: $("#q-ngay").value, tieude: $("#q-td").value.trim(), ghichu: $("#q-gc").value.trim(), an: $("#q-an").checked }; };
-  $("#q-nap-lai").onclick = function () {
+  var napLai = function () {
     var v = doc(), laLink = /^https:\/\//i.test(nguon);
+    if (dan) {
+      var chu = $("#q-chu-sua").value, loi = kiemDan(chu);
+      if (loi) return bao($("#q-bao"), loi);
+      if (!v.ngay) return bao($("#q-bao"), "Anh chọn ngày buổi học giúp em.");
+      nhap = { tab: "chu", link: "", chu: chu, ai: dan.ai, ngay: v.ngay, tieude: v.tieude, ghichu: v.ghichu, maCu: ma, an: v.an };
+      return napBai({ tab: "chu", link: "", file: null, chu: chu, ai: dan.ai, ngay: v.ngay, tieude: v.tieude, ghichu: v.ghichu, maCu: ma, an: v.an });
+    }
     nhap = { tab: laLink ? "link" : "file", link: laLink ? nguon : "", ngay: v.ngay || x.ngay, tieude: v.tieude, ghichu: v.ghichu, maCu: ma, an: v.an };
     manThem();
   };
+  $("#q-nap-lai").onclick = napLai;
   $("#q-luu-sua").onclick = function () {
     var v = doc(), nut = this;
     if (!v.ngay) return bao($("#q-bao"), "Anh chọn ngày buổi học giúp em.");

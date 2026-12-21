@@ -69,6 +69,15 @@ thu("pyRaZy('lǜ') = ㄌㄩˋ", X.pyRaZy && X.pyRaZy("lǜ") === "ㄌㄩˋ");
   thu("thẻ vốn đủ chữ, sửa xong vẫn không tô vàng", !bai.muc[1].vang);
 }
 
+// 7. Chữ dán (copy từ Zalo, Messenger): xuống dòng kiểu Windows, dòng trống, dấu cách thừa vẫn đọc ra đúng câu, giữ bính âm và tiếng Việt
+{
+  const dan = "你好！我叫小明。\r\nNǐ hǎo! Wǒ jiào Xiǎo Míng.\r\nXin chào! Tôi tên là Tiểu Minh.\r\n\r\n  我最近開始練功。 \r\n\u00a0Gần đây tôi bắt đầu luyện công.\r\n每天早上我都去公園。";
+  const kq = X.xuLy(X.docChu(dan), td);
+  thu("chữ dán ra 3 câu (đang ra " + kq.cau.length + ")", kq.cau.length === 3);
+  thu("câu 1 giữ bính âm anh viết: " + kq.cau[0].py, kq.cau[0].py.replace(/\s/g, "").startsWith("NǐhǎoWǒjiào"));
+  thu("câu 2 bỏ dấu cách thừa, giữ tiếng Việt: " + kq.cau[1].zh + " / " + kq.cau[1].vi, kq.cau[1].zh === "我最近開始練功。" && kq.cau[1].vi === "Gần đây tôi bắt đầu luyện công.");
+  thu("câu 3 thiếu bính âm thì máy điền: " + kq.cau[2].py, /měi/.test(kq.cau[2].py));
+}
 // 6. Dấu phiên bản trong app/index.html phải khớp các file phần quản lý, không thì iPad dùng bản cũ đang giữ trong bộ nhớ đệm
 {
   const { createHash } = await import("crypto");
