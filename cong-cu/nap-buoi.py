@@ -326,11 +326,18 @@ def dung_index(ds):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--nguon", required=True)
-    ap.add_argument("--ngay", required=True)
+    ap.add_argument("--chi-index", action="store_true", help="chỉ dựng lại app/index.html (dấu phiên bản mới) sau khi sửa quan-ly.js, xu-ly.js, mau-index.html")
+    ap.add_argument("--nguon")
+    ap.add_argument("--ngay")
     ap.add_argument("--ghichu", default="")
     ap.add_argument("--ma", default=None)
     ap.add_argument("--json", default=None, help="file JSON do cong-cu/xu-ly-file.mjs tạo ra")
     a = ap.parse_args()
+    if a.chi_index:
+        dung_index(json.load(open(os.path.join(APP, "data", "danh-sach.json"), encoding="utf-8")))
+        print("Đã dựng lại app/index.html")
+        sys.exit(0)
+    if not a.nguon or not a.ngay:
+        ap.error("cần --nguon và --ngay (hoặc --chi-index)")
     a.ma = a.ma or "b" + a.ngay.replace("-", "")
     asyncio.run(nap(a))
