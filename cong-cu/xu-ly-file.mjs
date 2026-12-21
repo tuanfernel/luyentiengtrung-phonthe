@@ -9,5 +9,5 @@ const buf = fs.readFileSync(vao);
 const khoi = /\.docx$/i.test(vao) ? await X.docDocx(buf) : X.docChu(buf.toString("utf8"));
 const kq = X.xuLy(khoi, td);
 fs.writeFileSync(ra, JSON.stringify(kq, null, 1));
-console.log(`${kq.cau.length} câu, ${kq.tu.length} từ, ${kq.duyet.length} chỗ thầy xem lại, ${kq.bao.length} lời báo`);
+console.log(`${kq.cau.length} câu, ${kq.tu.length} từ, ${kq.duyet.length} chỗ cần xem lại, ${kq.bao.length} lời báo`);
 kq.bao.forEach(b => console.log("  - " + b));

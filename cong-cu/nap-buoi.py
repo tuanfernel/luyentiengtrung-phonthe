@@ -311,7 +311,9 @@ def dau_van(duong):
 def dung_index(ds):
     mau = open(os.path.join(GOC, "cong-cu", "mau-index.html"), encoding="utf-8").read()
     gi = [{"ma": g, "ten": t, "vung": v} for g, t, v in GIONG]
-    the = ["<script>window.TAPDOC_DS=" + json.dumps(ds, ensure_ascii=False) + ";window.TAPDOC_GIONG=" + json.dumps(gi, ensure_ascii=False) + ";</script>"]
+    # một dấu chung cho các file phần quản lý tải khi bấm + (quan-ly.js, xu-ly.js, bảng chú âm)
+    pb = "".join(dau_van(f)[:4] for f in ("quan-ly.js", "xu-ly.js", "tu-dien/tw.txt") if os.path.exists(os.path.join(APP, f)))
+    the = ["<script>window.TAPDOC_DS=" + json.dumps(ds, ensure_ascii=False) + ";window.TAPDOC_GIONG=" + json.dumps(gi, ensure_ascii=False) + ";window.TAPDOC_PB=" + json.dumps(pb) + ";</script>"]
     for b in ds:
         js = f'data/{b["ma"]}.js'
         the.append(f'<script src="{js}?v={dau_van(js)}"></script>')
