@@ -362,7 +362,142 @@ function xuLy(khoi, td) {
   return { cau: cau, tu: tu, duyet: duyet, bao: bai.bao };
 }
 
+/* ---------- 4. file lạ: AI xếp thành thẻ, máy đếm lại chữ Hán để bắt chỗ AI làm rơi ---------- */
+// nhãn trang trí của file, không phải chữ bài học: 【解釋 / Giải nghĩa】, dòng chỉ có chữ 例
+function boNhan(s) { return String(s || "").replace(/【[^】]*】/g, "").replace(/^\s*例\s*[:：]?\s*$/gm, ""); }
+function hanCua(s) { var r = []; for (var c of boNhan(s)) if (laHan(c)) r.push(c); return r; }
+// chia chữ của file thành nhiều khúc để AI xếp từng khúc: mỗi khúc khoảng n mục (mục mở đầu bằng dòng chỉ có số "01", "12."),
+// file không đánh số mục thì cắt theo độ dài. Trả [{tu: số dòng đầu, dong: [các dòng]}]
+function chiaKhuc(chu, n, toiDa) {
+  n = n || 7; toiDa = toiDa || 5500;
+  var dong = String(chu || "").split(/\r?\n/), laMoc = function (t) { return /^\s*\d{1,3}\s*[.、．)]?\s*$/.test(t); };
+  var coSo = dong.filter(laMoc).length >= 3, ra = [], dau = 0, soMuc = 0, dai = 0;
+  dong.forEach(function (t, i) {
+    var cat = i > dau && (coSo ? laMoc(t) && (soMuc >= n || dai > toiDa) : dai > toiDa && (!t.trim() || laHan(t.trim()[0] || "a")));
+    if (cat) { ra.push({ tu: dau, dong: dong.slice(dau, i) }); dau = i; soMuc = 0; dai = 0; }
+    if (laMoc(t)) soMuc++;
+    dai += t.length + 1;
+  });
+  ra.push({ tu: dau, dong: dong.slice(dau) });
+  return ra.filter(function (k) { return k.dong.some(function (t) { return t.trim(); }); });
+}
+function hanThe(t) { return (t.phan || []).reduce(function (a, p) { return a.concat(hanCua(p.zh)); }, []); }
+// so chữ Hán của thẻ với các dòng gốc: thiếu = chữ trong file mà thẻ không có, thừa = chữ thẻ có mà file không có;
+// roi = các dòng gốc bị thiếu từ 2 chữ trở lên (AI làm rơi dòng đó)
+function soHan(dong, han) {
+  var tui = {}, tong = 0, thieu = 0, roi = [];
+  han.forEach(function (c) { tui[c] = (tui[c] || 0) + 1; });
+  dong.forEach(function (t, i) {
+    var mat = 0;
+    hanCua(t).forEach(function (c) { tong++; if (tui[c]) tui[c]--; else mat++; });
+    thieu += mat; if (mat >= 2) roi.push(i);
+  });
+  var thua = 0; for (var c in tui) thua += tui[c];
+  return { tong: tong, co: han.length, thieu: thieu, thua: thua, roi: roi, vang: thieu >= 3 || thua >= 3 };
+}
+// tìm dòng gốc của từng thẻ AI trả về trong một khúc: dòng mở đầu thẻ là dòng có mấy chữ Hán đầu tiên của thẻ;
+// thẻ kéo dài tới dòng mở đầu của thẻ kế tiếp. Gắn the._k = {dong, tong, co, thieu, thua, roi, vang}; trả các dòng có chữ Hán không thuộc thẻ nào
+function khopThe(ds, khuc) {
+  var dong = khuc.dong, hanDong = dong.map(function (t) { return hanCua(t).join(""); }), tro = 0;
+  function tim(khoa, tu) {
+    var i;
+    if (khoa.length <= 8) for (i = tu; i < dong.length; i++) if (hanDong[i] === khoa) return i;
+    for (i = tu; i < dong.length; i++) if (hanDong[i].indexOf(khoa) >= 0) return i;
+    return -1;
+  }
+  var neo = ds.map(function (t) {
+    // khoá là mấy chữ đầu của phần đầu tiên có chữ Hán (từ của thẻ thường đứng riêng một dòng)
+    var p0 = (t.phan || []).find(function (p) { return hanCua(p.zh).length; }), han = p0 ? hanCua(p0.zh).join("") : "";
+    if (!han) return -1;
+    var j = -1;
+    [8, 3].some(function (L) {
+      var khoa = han.slice(0, L);
+      j = tim(khoa, tro); if (j < 0) j = tim(khoa, 0);
+      return j >= 0;
+    });
+    if (j >= 0) tro = j + 1;
+    return j;
+  });
+  var moc = neo.filter(function (j, k) { return j >= 0 && neo.indexOf(j) === k; }).sort(function (a, b) { return a - b; });
+  // nhiều thẻ cùng mở đầu ở một dòng (một dòng có mấy câu) thì so chung cả nhóm với đoạn đó, để không báo thiếu oan
+  moc.forEach(function (j, x) {
+    var doan = dong.slice(j, x + 1 < moc.length ? moc[x + 1] : dong.length);
+    var nhom = ds.filter(function (t, k) { return neo[k] === j; });
+    var kq = soHan(doan, nhom.reduce(function (a, t) { return a.concat(hanThe(t)); }, []));
+    nhom.forEach(function (t) { t._k = Object.assign({}, kq, { dong: doan, tu: khuc.tu + j }); });
+  });
+  // thẻ không tìm thấy trong file gốc: tô vàng để anh xem
+  ds.forEach(function (t, k) { if (neo[k] < 0) { t._k = soHan([], hanThe(t)); t._k.dong = []; t._k.tu = -1; t._k.vang = t._k.co > 0; } });
+  var dau = moc.length ? moc[0] : dong.length;
+  return dong.slice(0, dau).filter(function (t) { return hanCua(t).length; });
+}
+var BO_TRANG_TRI = /[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F\u200D\u2B50\u2B55\u274C\u2705]/gu;
+function gon(s) { return String(s || "").replace(BO_TRANG_TRI, "").replace(/\s+/g, " ").replace(/^[\s,，;；]+|[\s,，;；]+$/g, ""); }
+// một phần của thẻ -> câu có chú âm (bính âm trong file giữ nguyên, thiếu chữ nào máy điền chữ đó)
+function lamPhan(p, td) {
+  var zh = gon(boNhan(p.zh)).replace(/^\d{1,3}\s*[.、．)]?\s*/, ""), n = demHan(zh);
+  var lp = p.py ? layBinhAm(gon(p.py), n) : null, py = lp ? lp.py : null;
+  var r = dienAm({ zh: zh, py: py }, td), du = !!py && py.length === n;
+  return { zh: zh, py: r.chu.filter(function (x) { return x[1]; }).map(function (x) { return x[1]; }).join(" "), vi: gon(p.vi), py_may: !du || undefined, chu: r.chu, _duyet: r.duyet };
+}
+// thẻ AI (đã khớp) -> bài: cau là các đoạn đọc (m = số thứ tự thẻ trong muc, l = loại phần), muc là các thẻ, tu là các từ của thẻ từ điển
+function xepAi(ds, td) {
+  var cau = [], tu = [], muc = [], duyet = [], so = 0;
+  function ghiDuyet(c, phan, k) { c._duyet.forEach(function (d) { d.phan = phan; d.muc = k; d.cau = c.zh; duyet.push(d); }); }
+  ds.forEach(function (t) {
+    var loai = t.loai === "muc" || t.loai === "tieu-de" ? t.loai : "cau";
+    var phan = (t.phan || []).filter(function (p) { return p && demHan(boNhan(p.zh)); });
+    if (!phan.length) return;
+    var mm = { loai: loai }, m = muc.length;
+    if (loai === "muc") mm.so = ++so;
+    if (t._k && t._k.vang) { mm.vang = true; mm.thieu = t._k.thieu; mm.thua = t._k.thua; mm.tong = t._k.tong; mm.goc = t._k.dong; }
+    muc.push(mm);
+    phan.forEach(function (p) {
+      var c = lamPhan(p, td), l = loai === "muc" ? (p.loai === "tu" || p.loai === "giai-nghia" ? p.loai : "vi-du") : loai;
+      ghiDuyet(c, "cau", cau.length);
+      cau.push({ zh: c.zh, py: c.py, vi: c.vi, py_may: c.py_may, chu: c.chu, m: m, l: l });
+      if (l === "tu") { var w = lamPhan(p, td); ghiDuyet(w, "tu", tu.length); tu.push({ zh: w.zh, py: w.py, vi: w.vi, py_may: w.py_may, chu: w.chu }); }
+    });
+  });
+  return { cau: cau, tu: tu, muc: muc, duyet: duyet };
+}
+// sửa tay một thẻ: tính lại chú âm các phần đã đổi chữ Hán, đếm lại chữ với dòng gốc.
+// Trả {duyet: chữ cần xem lại mới, doi: số thứ tự các đoạn đọc đã đổi chữ, doiTu: số thứ tự các từ đã đổi chữ}
+function suaThe(bai, m, phanMoi, td) {
+  var cu = [];
+  bai.cau.forEach(function (c, k) { if (c.m === m) cu.push(k); });
+  var duyet = [], doi = [], doiTu = [];
+  function soTu(k) { return bai.cau.slice(0, k).filter(function (c) { return c.l === "tu"; }).length; }
+  phanMoi.forEach(function (p, j) {
+    var k = cu[j]; if (k == null) return;
+    var cauCu = bai.cau[k], zh = gon(boNhan(p.zh)), vi = gon(p.vi);
+    if (zh === cauCu.zh) {
+      cauCu.vi = vi;
+      if (cauCu.l === "tu" && bai.tu[soTu(k)]) bai.tu[soTu(k)].vi = vi;
+      return;
+    }
+    var c = lamPhan({ zh: zh, py: "", vi: vi }, td);
+    c._duyet.forEach(function (d) { d.phan = "cau"; d.muc = k; d.cau = c.zh; duyet.push(d); });
+    bai.cau[k] = { zh: c.zh, py: c.py, vi: c.vi, py_may: c.py_may, chu: c.chu, m: m, l: cauCu.l, sua: true };
+    doi.push(k);
+    if (cauCu.l === "tu") {
+      var ti = soTu(k), w = lamPhan({ zh: zh, py: "", vi: vi }, td);
+      w._duyet.forEach(function (d) { d.phan = "tu"; d.muc = ti; d.cau = w.zh; duyet.push(d); });
+      bai.tu[ti] = { zh: w.zh, py: w.py, vi: w.vi, py_may: w.py_may, chu: w.chu };
+      doiTu.push(ti);
+    }
+  });
+  var mm = bai.muc[m];
+  if (mm.goc) {
+    var k = soHan(mm.goc, cu.reduce(function (a, i) { return a.concat(hanCua(bai.cau[i].zh)); }, []));
+    mm.thieu = k.thieu; mm.thua = k.thua; mm.tong = k.tong;
+    if (k.vang) mm.vang = true; else delete mm.vang;
+  }
+  return { duyet: duyet, doi: doi, doiTu: doiTu };
+}
+
 var API = { TuDien: TuDien, docDocx: docDocx, docChu: docChu, tachBai: tachBai, dienAm: dienAm, xuLy: xuLy,
-            boDau: boDau, tachZy: tachZy, zyRaPy: zyRaPy, pyRaZy: pyRaZy, datDau: datDau, layBinhAm: layBinhAm, tachAmTiet: tachAmTiet };
+            boDau: boDau, tachZy: tachZy, zyRaPy: zyRaPy, pyRaZy: pyRaZy, datDau: datDau, layBinhAm: layBinhAm, tachAmTiet: tachAmTiet,
+            demHan: demHan, hanCua: hanCua, chiaKhuc: chiaKhuc, soHan: soHan, khopThe: khopThe, xepAi: xepAi, suaThe: suaThe };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else goc.TAPDOC_XL = API;
 })(typeof window !== "undefined" ? window : globalThis);

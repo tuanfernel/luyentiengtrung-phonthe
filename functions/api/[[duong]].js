@@ -1,5 +1,6 @@
 // Máy chủ nhỏ của app tập đọc (Cloudflare Pages Functions), mọi đường /api/...
-// Cần: kho KV gắn tên KHO; khoá giọng đọc Azure ở biến bí mật AZURE_SPEECH_KEY và AZURE_SPEECH_REGION.
+// Cần: kho KV gắn tên KHO; khoá giọng đọc Azure ở biến bí mật AZURE_SPEECH_KEY và AZURE_SPEECH_REGION;
+//       Workers AI gắn tên AI (chỉ dùng cho file lạ: AI xếp chữ thành thẻ, gói miễn phí khoảng 2 file lớn mỗi ngày).
 // Học viên chỉ ĐỌC (danh sách buổi, bài, tiếng). Thêm, sửa, ẩn, xoá bài và lấy vé giọng đọc cần mật khẩu quản lý.
 //
 // Trong kho KV:
@@ -133,6 +134,49 @@ async function guiAm(req, env, ten) {
   return new Response(buf, { headers: { ...h, "content-length": String(n) } });
 }
 
+/* ----- file lạ: AI xếp một khúc chữ thành thẻ. AI chỉ chép, không dịch, không thêm; máy anh đếm lại chữ Hán sau ----- */
+const MO_HINH_AI = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const KHUC_TOI_DA = 9000;
+const LOI_DAN_AI = `You restructure raw text extracted from a Chinese-Vietnamese study document into JSON. You NEVER translate, never invent, never fix text: you only copy pieces of the input into the right fields.
+Output ONLY one JSON object: {"the":[{"loai":"tieu-de"|"muc"|"cau","phan":[{"loai":"tu"|"giai-nghia"|"vi-du"|"cau","zh":"","py":"","vi":""}]}],"con_do":""}
+Rules:
+- "the" = one card. A dictionary-style entry (a word, its explanation, its example) is ONE card with loai "muc" and parts tu / giai-nghia / vi-du. A plain lesson sentence is a card with loai "cau". Titles and section headings are cards with loai "tieu-de".
+- zh: the Chinese text copied EXACTLY character for character (Traditional characters, keep punctuation). Remove only decorations: emoji, numbering like "01", labels like 【解釋 / Giải nghĩa】 or 例.
+- py: pinyin copied exactly from the input if the input gives it for that part, else "". Drop junk that is not pinyin (e.g. ",z,c,s,zh,ch,sh,r +i").
+- vi: the Vietnamese copied exactly from the input for that part, else "". Strip stray trailing commas/spaces and flag emoji.
+- If the text ends in the middle of a card, do not output that card; put the raw text of that unfinished card in "con_do".
+- The output must be valid JSON: write any double quote inside a string value as \\".`;
+// AI hay bọc JSON trong ```json ... ``` hoặc nói thêm vài chữ: lấy từ dấu { đầu tới dấu } cuối
+function docJsonAi(r) {
+  let s = r && typeof r === "object" && "response" in r ? r.response : r;
+  if (s && typeof s === "object") return s;
+  s = String(s || ""); const a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+}
+async function aiXep(req, env) {
+  if (!env.AI) return loi("Máy chủ chưa bật AI nên chưa xếp được file lạ. Anh nhờ em gắn Workers AI (tên AI) cho trang.", 503);
+  const d = await req.json().catch(() => ({})), chu = String(d.chu || "");
+  if (!chu.trim()) return loi("Không có chữ để xếp.");
+  if (chu.length > KHUC_TOI_DA) return loi("Khúc chữ quá dài cho AI.", 413);
+  let r;
+  try {
+    r = await env.AI.run(MO_HINH_AI, { messages: [{ role: "system", content: LOI_DAN_AI }, { role: "user", content: chu }], max_tokens: 6000, temperature: 0 });
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    if (/neuron|quota|limit|429|4006|exceeded/i.test(m)) return loi("Hôm nay đã dùng hết lượt AI miễn phí. Anh nạp lại file này vào ngày mai giúp em.", 429);
+    return loi("AI đang bận hoặc lỗi (" + m.slice(0, 160) + "). Anh thử lại sau ít phút.", 502);
+  }
+  const o = docJsonAi(r);
+  if (!o || !Array.isArray(o.the)) return loi("AI trả về kết quả không đọc được.", 502);
+  const sach = x => String(x == null ? "" : x).slice(0, 4000);
+  const the = o.the.filter(t => t && Array.isArray(t.phan)).map(t => ({
+    loai: ["tieu-de", "muc", "cau"].includes(t.loai) ? t.loai : "cau",
+    phan: t.phan.filter(p => p && typeof p === "object").map(p => ({ loai: sach(p.loai), zh: sach(p.zh), py: sach(p.py), vi: sach(p.vi) })),
+  }));
+  return json({ the, con_do: sach(o.con_do) });
+}
+
 const TEN = /^[a-z0-9][a-z0-9-]{0,80}$/i;
 async function docDs(env) { return JSON.parse(await env.KHO.get("ds") || "[]"); }
 
@@ -167,6 +211,7 @@ export async function onRequest({ request: req, env, params }) {
         return new Response(f.buf, { headers: { "content-type": f.loai === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "x-loai": f.loai, "cache-control": "no-store" } });
       } catch (e) { return loi(e.message, 422); }
     }
+    if (viec === "ai-xep" && M === "POST") return aiXep(req, env);
     if (viec === "ve-giong" && M === "GET") {
       if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) return loi("Máy chủ chưa có khoá giọng đọc.", 503);
       const r = await fetch(`https://${env.AZURE_SPEECH_REGION}.api.cognitive.microsoft.com/sts/v1.0/issueToken`, { method: "POST", headers: { "Ocp-Apim-Subscription-Key": env.AZURE_SPEECH_KEY, "content-length": "0" } });
