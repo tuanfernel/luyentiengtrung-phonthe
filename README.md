@@ -10,7 +10,8 @@ Trang chạy thật: https://hoctiengtrung.tuanfernel.com
 - File PDF ("file lạ", trình bày không theo mẫu) đi đường AI: app chia chữ thành từng phần, nhờ AI của Cloudflare xếp lại thành thẻ mục (từ, giải nghĩa, ví dụ), rồi đếm lại chữ Hán từng thẻ so với file gốc. Thẻ thiếu hay thừa chữ bị tô vàng để người quản lý xem, có màn "Sửa tay" (cột file gốc bên trái, ô sửa bên phải, nút dán dòng bị rơi). Thẻ vàng vẫn lưu được. Nếu AI không chạy được (chưa bật, hết lượt miễn phí, lỗi) thì app tự đọc PDF theo cách thường và báo rõ. File Word và Google Doc giữ nguyên cách đọc chuẩn, không qua AI.
 - Thẻ "Dán chữ" (nút +): dán thẳng chữ soạn trong Zalo, Messenger, Word, Google Doc. Mặc định đọc theo cách thường; bật công tắc "Nhờ AI xếp" thì đi đường AI như PDF. Chữ đã dán lưu kèm bài (trường `chu_dan`, bật AI thì có `dan_ai: true`), nên bấm ✏️ là thấy lại chữ đó, sửa rồi "Nạp lại từ chữ đã dán".
 - Học viên chỉ mở link lớp để nghe, không cần mật khẩu, không thấy nút ✏️ và không thấy buổi đang ẩn.
-- App hiện từng câu: chữ Hán phồn thể, chú âm dọc bên phải mỗi chữ, bính âm dưới chữ, tiếng Việt dòng riêng. Có nút bật tắt chú âm và bính âm.
+- App hiện từng câu: chữ Hán phồn thể, chú âm dọc bên phải mỗi chữ, bính âm dưới chữ, tiếng Việt dòng riêng. Có nút bật tắt chú âm, bính âm và tiếng Việt (nhớ riêng trên từng máy).
+- Máy dịch: lúc nạp bài (mọi cách nạp), câu hay từ nào chưa có tiếng Việt thì app gửi lên đường `POST /api/dich` (cần mật khẩu quản lý, dùng Workers AI tên `AI`, mô hình Llama 3.3 70B) để dịch, gắn `vi_may: true` và học viên thấy nhãn "máy dịch". Câu trùng chỉ dịch một lần, mỗi lô tối đa 25 câu hoặc khoảng 500 chữ Hán. Câu AI để sót chữ Hán thì máy chủ dịch lại riêng, vẫn sót thì bỏ trống. Hết lượt AI miễn phí trong ngày thì câu đó để trống, bài vẫn lưu được; nạp lại sau thì dịch tiếp. Bài cũ đã lưu muốn có bản dịch thì bấm ✏️ rồi nạp lại.
 - Chạm (ngón tay hay chuột) vào chữ nào thì đọc từ chữ đó rồi đọc liền tới hết bài; chạm chỗ trống trong thẻ thì đọc riêng câu đó (đang nghe liền thì đọc tiếp). Bấm nút phát để nghe liền cả bài.
 - Chữ đang đọc được tô vàng. Chọn giọng Đài Loan hoặc Bắc Kinh, nam hoặc nữ, 3 tốc độ: gom trong một nút thả xuống ở bên phải hàng cài đặt (nút ghi sẵn giọng đang dùng), để màn điện thoại dành chỗ cho bài đọc.
 
@@ -21,6 +22,7 @@ Trang chạy thật: https://hoctiengtrung.tuanfernel.com
 - `functions/api/[[duong]].js`: máy chủ nhỏ chạy trên Cloudflare Pages Functions: mật khẩu quản lý, tải file từ link, cấp vé giọng đọc, lưu, sửa, xoá bài và tiếng đọc.
 - `cong-cu/mau-ai/`: chữ thô của 3 mục trong file PDF mẫu (`vao-10-12.txt`) và câu trả lời thật của AI cho đoạn đó (`ra-10-12.json`, thẻ 私心 bị AI làm rơi 20 chữ), dùng cho bài kiểm tra.
 - `cong-cu/thu-xu-ly.mjs`: bài kiểm tra bộ xử lý (`node cong-cu/thu-xu-ly.mjs`).
+- `cong-cu/thu-dich.mjs`: bài kiểm tra đường máy dịch của máy chủ với kho và AI giả lập (`node cong-cu/thu-dich.mjs`).
 - `app/xu-ly.js`: bộ xử lý bài của app (chạy được trong trình duyệt và bằng node). Đọc file Word, tách chữ Hán, bính âm, tiếng Việt; điền chú âm theo cách đọc chuẩn Đài Loan (thanh gốc như sách, 一 là ㄧ, 不 là ㄅㄨˋ); bính âm trong file giữ nguyên, thiếu thì suy từ chú âm.
 - `app/tu-dien/tw.txt`: bảng cách đọc Đài Loan, dựng bằng `cong-cu/dung-tu-dien.py`.
 - `cong-cu/xu-ly-file.mjs`: chạy bộ xử lý trên một file, ra JSON cho `nap-buoi.py --json`.

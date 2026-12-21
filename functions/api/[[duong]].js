@@ -177,6 +177,48 @@ async function aiXep(req, env) {
   return json({ the, con_do: sach(o.con_do) });
 }
 
+/* ----- máy dịch: câu, từ thiếu tiếng Việt thì AI dịch, app gắn nhãn "máy dịch" ----- */
+const DICH_TOI_DA = 40, DICH_DAI = 800;
+const LOI_DAN_DICH = `You translate Traditional Chinese into natural, plain Vietnamese for Vietnamese adults learning Chinese. The texts come from Falun Dafa study and cultivation materials.
+Input: a JSON array of Chinese strings. Output ONLY one JSON object {"vi":[...]} with exactly one Vietnamese translation per input string, same order, same count.
+Rules:
+- Translate the meaning faithfully and simply. Do not explain, do not add pinyin, do not add notes or quotes.
+- A single word or short phrase gets a short Vietnamese equivalent (a few words), not a sentence.
+- Use the usual Vietnamese terms: 修煉 tu luyện, 煉功 luyện công, 學法 học Pháp, 大法 Đại Pháp, 法輪 Pháp Luân, 師父 Sư phụ, 同修 đồng tu, 心性 tâm tính, 執著 chấp trước, 業力 nghiệp lực, 德 đức, 消業 tiêu nghiệp, 真善忍 Chân-Thiện-Nhẫn, 常人 người thường, 眾生 chúng sinh, 魔難 ma nạn, 正念 chính niệm, 發正念 phát chính niệm, 提高 đề cao, 私心 tư tâm, 向內找 hướng nội tìm, 體悟 thể ngộ, 悟 ngộ.
+- Never leave any Chinese character in the Vietnamese output; write everything in Vietnamese.
+- The output must be valid JSON: write any double quote inside a string as \\".`;
+async function dich(req, env) {
+  if (!env.AI) return loi("Máy chủ chưa bật AI nên chưa dịch được.", 503);
+  const d = await req.json().catch(() => ({}));
+  const ds = Array.isArray(d.zh) ? d.zh.map(x => String(x == null ? "" : x).slice(0, DICH_DAI)) : [];
+  if (!ds.length) return loi("Không có câu để dịch.");
+  if (ds.length > DICH_TOI_DA) return loi("Quá nhiều câu cho một lần dịch.", 413);
+  let vi = await goiAiDich(env, ds);
+  if (vi.loi) return vi.loi;
+  vi = vi.vi;
+  // câu nào AI để sót chữ Hán thì dịch lại riêng một lần; vẫn sót thì bỏ trống (app báo chưa dịch được)
+  const sot = vi.map((x, i) => HAN_DICH.test(x) ? i : -1).filter(i => i >= 0);
+  if (sot.length) {
+    const lai = await goiAiDich(env, sot.map(i => ds[i]), 0.3);
+    sot.forEach((i, j) => { const t = lai.vi ? lai.vi[j] : ""; vi[i] = t && !HAN_DICH.test(t) ? t : ""; });
+  }
+  return json({ vi });
+}
+const HAN_DICH = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+async function goiAiDich(env, ds, nhiet = 0) {
+  let r;
+  try {
+    r = await env.AI.run(MO_HINH_AI, { messages: [{ role: "system", content: LOI_DAN_DICH }, { role: "user", content: JSON.stringify(ds) }], max_tokens: 4000, temperature: nhiet });
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    if (/neuron|quota|limit|429|4006|exceeded/i.test(m)) return { loi: loi("Hôm nay đã dùng hết lượt AI miễn phí nên chưa dịch được.", 429) };
+    return { loi: loi("AI đang bận hoặc lỗi (" + m.slice(0, 160) + ").", 502) };
+  }
+  const o = docJsonAi(r);
+  if (!o || !Array.isArray(o.vi) || o.vi.length !== ds.length) return { loi: loi("AI dịch thiếu hay thừa câu.", 502) };
+  return { vi: o.vi.map(x => String(x == null ? "" : x).trim().slice(0, 2000)) };
+}
+
 const TEN = /^[a-z0-9][a-z0-9-]{0,80}$/i;
 async function docDs(env) { return JSON.parse(await env.KHO.get("ds") || "[]"); }
 
@@ -212,6 +254,7 @@ export async function onRequest({ request: req, env, params }) {
       } catch (e) { return loi(e.message, 422); }
     }
     if (viec === "ai-xep" && M === "POST") return aiXep(req, env);
+    if (viec === "dich" && M === "POST") return dich(req, env);
     if (viec === "ve-giong" && M === "GET") {
       if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) return loi("Máy chủ chưa có khoá giọng đọc.", 503);
       const r = await fetch(`https://${env.AZURE_SPEECH_REGION}.api.cognitive.microsoft.com/sts/v1.0/issueToken`, { method: "POST", headers: { "Ocp-Apim-Subscription-Key": env.AZURE_SPEECH_KEY, "content-length": "0" } });
