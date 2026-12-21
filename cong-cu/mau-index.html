@@ -66,6 +66,7 @@ body.an-py .o{margin-bottom:4px}
 .may{display:inline-block;font-size:11.5px;background:#ede9fe;color:var(--tim);border-radius:6px;padding:0 6px;margin-right:6px;vertical-align:1px}
 .vi{color:#3d4350;font-size:15px;margin-top:2px;border-top:1px dashed var(--vien);padding-top:8px}
 .tu-luoi{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tu-luoi .the-cau.dai{grid-column:span 2} /* từ 3 chữ trở lên: thẻ rộng gấp đôi để chữ không rớt dòng */
 .tu-luoi .the-cau{margin:0;text-align:center;padding:10px 8px}
 .tu-luoi .zh{padding:0}
 .tu-luoi .vi{font-size:13.5px;border:0;padding:0;margin:0}
@@ -206,12 +207,19 @@ function chuAm(py){
   if(!k&&/r$/.test(d)&&ZYB[d.slice(0,-1)])k=ZYB[d.slice(0,-1)]+"ㄦ";
   return k?{k:k,t:th}:null;
 }
-function oZy(py){
-  var z=chuAm(py);if(!z)return "";
+// chú âm đã lưu sẵn trong bài (tra từ điển Đài Loan lúc nạp bài): "ㄋㄧˇ", "˙ㄌㄜ"
+function zyLuu(s){
+  if(!s)return null;var t=1;
+  if(s.charAt(0)==="˙"){t=5;s=s.slice(1)}
+  var i=" ˊˇˋ".indexOf(s.charAt(s.length-1));if(i>0){t=i+1;s=s.slice(0,-1)}
+  return s?{k:s,t:t}:null;
+}
+function oZy(py,zy){
+  var z=zyLuu(zy)||chuAm(py);if(!z)return "";
   var cot=z.k.split("").map(function(x){return "<i>"+x+"</i>"}).join("");
   return '<span class="zy" aria-hidden="true">'+(z.t===5?'<b class="nhe">˙</b>':'')+'<span class="cot">'+cot+'</span>'+(z.t>1&&z.t<5?'<b class="th">'+" ˊˇˋ".charAt(z.t-1)+'</b>':'')+'</span>';
 }
-function ruby(chu){return chu.map(function(p,i){return p[1]?'<span class="o" data-i="'+i+'"><span class="cg"><span class="hz">'+esc(p[0])+'</span><span class="py">'+esc(p[1])+'</span></span>'+oZy(p[1])+'</span>':'<span class="dc" data-i="'+i+'">'+esc(p[0])+'</span>'}).join("")}
+function ruby(chu){return chu.map(function(p,i){return p[1]?'<span class="o" data-i="'+i+'"><span class="cg"><span class="hz">'+esc(p[0])+'</span><span class="py">'+esc(p[1])+'</span></span>'+oZy(p[1],p[2])+'</span>':'<span class="dc" data-i="'+i+'">'+esc(p[0])+'</span>'}).join("")}
 function viH(x){return (x.vi_may?'<span class="may" title="Bài gốc không có tiếng Việt, máy tự dịch">máy dịch</span>':'')+esc(x.vi)}
 function veBai(){
   var b=B(),el=$("#bai");
@@ -219,7 +227,7 @@ function veBai(){
   if(phan==="cau"){
     el.innerHTML=b.cau.map(function(c,i){return '<div class="the-cau" data-k="'+i+'"><span class="so">'+(i+1)+'</span><div class="zh">'+ruby(c.chu)+'</div><div class="vi">'+viH(c)+'</div></div>'}).join("");
   }else{
-    el.innerHTML='<div class="tu-luoi">'+b.tu.map(function(w,i){return '<div class="the-cau" data-k="'+i+'"><div class="zh">'+ruby(w.chu)+'</div><div class="vi'+(/chưa ghi/.test(w.vi)?" thieu":"")+'">'+viH(w)+'</div></div>'}).join("")+'</div>';
+    el.innerHTML='<div class="tu-luoi">'+b.tu.map(function(w,i){return '<div class="the-cau'+(w.chu.filter(function(p){return p[1]}).length>2?" dai":"")+'" data-k="'+i+'"><div class="zh">'+ruby(w.chu)+'</div><div class="vi'+(/chưa ghi/.test(w.vi)?" thieu":"")+'">'+viH(w)+'</div></div>'}).join("")+'</div>';
   }
   $$("[data-k]",el).forEach(function(c){c.onclick=function(){phatTu(+c.dataset.k,false)}});
   daDanh=[-2,-2];

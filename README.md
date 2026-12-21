@@ -6,18 +6,29 @@ Trang chạy thật: https://hoctiengtrung.tuanfernel.com
 
 ## Cách app chạy
 - Thầy gắn link Google Doc (hoặc file .docx) của mỗi buổi học, kèm ngày và ghi chú.
-- App hiện từng câu: chữ Hán phồn thể, bính âm trên từng chữ, nghĩa tiếng Việt.
+- App hiện từng câu: chữ Hán phồn thể, chú âm dọc bên phải mỗi chữ, bính âm dưới chữ, tiếng Việt dòng riêng. Có nút bật tắt chú âm và bính âm.
 - Bấm vào một câu để nghe câu đó, hoặc bấm nút phát để nghe liền cả bài.
 - Chữ đang đọc được tô vàng. Chọn giọng Đài Loan hoặc Bắc Kinh, nam hoặc nữ, 3 tốc độ.
 
 ## Thư mục
 - `app/`: trang web tĩnh (index.html, data/, audio/). Cloudflare Pages lấy đúng thư mục này.
 - `cong-cu/nap-buoi.py`: công cụ nạp một buổi mới, tạo dữ liệu và file giọng đọc.
+- `app/xu-ly.js`: bộ xử lý bài của app (chạy được trong trình duyệt và bằng node). Đọc file Word, tách chữ Hán, bính âm, tiếng Việt; điền chú âm theo cách đọc chuẩn Đài Loan (thanh gốc như sách, 一 là ㄧ, 不 là ㄅㄨˋ); bính âm của thầy giữ nguyên, thiếu thì suy từ chú âm.
+- `app/tu-dien/tw.txt`: bảng cách đọc Đài Loan, dựng bằng `cong-cu/dung-tu-dien.py`.
+- `cong-cu/xu-ly-file.mjs`: chạy bộ xử lý trên một file, ra JSON cho `nap-buoi.py --json`.
+- `cong-cu/them-chu-am.mjs`: điền chú âm Đài Loan vào một bài đã nạp từ trước (không đổi tiếng đọc).
 
 ```
 python3 cong-cu/nap-buoi.py --nguon <link Google Doc hoặc .docx> --ngay YYYY-MM-DD --ghichu "..." --ma b2
+
+# hoặc qua bộ xử lý mới (có chú âm Đài Loan):
+node cong-cu/xu-ly-file.mjs bai.docx /tmp/bai.json
+python3 cong-cu/nap-buoi.py --json /tmp/bai.json --nguon <link> --ngay YYYY-MM-DD --ghichu "..." --ma b3
 ```
 
 Cần: python-docx, pypinyin, edge-tts, azure-cognitiveservices-speech, ffmpeg.
 
 Giọng đọc: nếu máy nạp có khoá Azure Speech ở `~/.config/tapdoc/azure.env` (dòng `AZURE_SPEECH_KEY=...` và `AZURE_SPEECH_REGION=...`) thì dùng Azure chính thức; không có thì dùng dịch vụ đọc của Edge. Khoá chỉ nằm trên máy nạp, không bao giờ đưa vào repo này.
+
+## Nguồn dữ liệu chú âm
+Cách đọc chú âm lấy từ 《重編國語辭典修訂本》 (Từ điển Quốc ngữ bản sửa đổi) của Bộ Giáo dục Đài Loan (教育部), qua bản dữ liệu mở của dự án moedict (g0v, https://github.com/g0v/moedict-data). Giấy phép CC BY-ND 3.0 Đài Loan. File `app/tu-dien/tw.txt` chỉ trích cách đọc, không sửa nội dung từ điển.
