@@ -9,7 +9,7 @@
 <style>
 :root{
   --giay:#faf6ef; --the:#fff; --muc:#1f2430; --mo:#6f675a; --vien:#e6dccb;
-  --son:#9f1d14; --son2:#fbe6e1; --ngoc:#0f766e; --vang:#fde68a;
+  --son:#9f1d14; --son2:#fbe6e1; --ngoc:#0f766e; --vang:#fde68a; --tim:#6d28d9;
   --zh:"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei","Heiti TC",sans-serif;
 }
 *{box-sizing:border-box}
@@ -30,7 +30,9 @@ header{position:sticky;top:0;z-index:10;background:var(--son);color:#fff;box-sha
 .nhom{display:inline-flex;background:var(--giay);border:1px solid var(--vien);border-radius:10px;padding:2px;flex:none}
 .nhom button{border:0;background:transparent;padding:6px 11px;border-radius:8px;font-size:14px;min-height:34px;white-space:nowrap}
 .nhom button.chon{background:var(--son);color:#fff;font-weight:600}
-.nhan{font-size:12px;color:var(--mo);margin-right:-4px}
+.nhom.bat button.chon{background:var(--ngoc)}
+.nhan{font-size:12px;color:var(--mo)}
+.cum{display:inline-flex;align-items:center;gap:6px;flex:none}
 #ds-buoi{position:fixed;inset:0;z-index:30;display:none;background:rgba(20,16,10,.35)}
 #ds-buoi.hien{display:block}
 #ds-buoi .tha{max-width:820px;margin:0 auto;background:#fff;border-radius:0 0 16px 16px;max-height:70vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.25)}
@@ -44,17 +46,28 @@ main{max-width:820px;margin:0 auto;padding:14px 12px 130px}
 .the-cau{background:var(--the);border:1px solid var(--vien);border-radius:14px;padding:12px 14px;margin-bottom:12px;cursor:pointer;position:relative;transition:border-color .15s,box-shadow .15s}
 .the-cau.dang{border-color:var(--son);box-shadow:0 0 0 3px var(--son2)}
 .so{position:absolute;top:8px;right:10px;font-size:12px;color:var(--mo)}
-.zh{font-family:var(--zh);font-size:27px;line-height:2.45;word-break:break-all;padding-right:16px}
-.zh ruby{ruby-position:over;margin:0 1px;padding:0 1px;border-radius:5px;transition:background .08s}
-.zh rt{font-family:-apple-system,"Segoe UI",sans-serif;font-size:16px;color:var(--ngoc)}
-.zh .dc{color:var(--mo)}
-.zh ruby.doc{background:var(--vang);color:var(--son)}
-.zh ruby.qua{color:#9a8f7d}
-.zh ruby.qua rt{color:#8fb5b0}
-.vi{color:var(--mo);font-size:15px;margin-top:4px;border-top:1px dashed var(--vien);padding-top:6px}
+/* một ô chữ: chữ Hán, bính âm ở dưới; chú âm dọc bên phải như sách Đài Loan. Chú âm cao bằng chữ nên dòng không nở ra */
+.zh{font-family:var(--zh);padding-right:16px;line-height:1}
+.o{display:inline-flex;align-items:flex-start;vertical-align:top;margin:0 2px 10px;padding:3px 3px 1px;border-radius:6px;transition:background .08s}
+.o .cg{display:flex;flex-direction:column;align-items:center}
+.o .hz{font-size:28px;line-height:40px}
+.o .zy{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:15px;margin-right:5px;height:40px;color:var(--tim);font-family:var(--zh)}
+.o .zy .cot{display:flex;flex-direction:column;align-items:center}
+.o .zy i{font-style:normal;font-size:14px;line-height:11.5px;display:block;height:11.5px;text-align:center}
+.o .zy .th{position:absolute;right:-7px;top:46%;font-weight:400;font-size:13px;line-height:1}
+.o .zy .nhe{font-weight:400;font-size:14px;line-height:7px}
+.o .py{font-family:-apple-system,"Segoe UI",sans-serif;font-size:16px;color:var(--ngoc);height:20px;line-height:20px;white-space:nowrap}
+.o.doc{background:var(--vang)}.o.doc .hz{color:var(--son)}
+.o.qua .hz{color:#9a8f7d}.o.qua .py{color:#8fb5b0}.o.qua .zy{color:#b9a6e8}
+.dc{display:inline-block;vertical-align:top;font-size:28px;line-height:40px;margin-top:3px;color:var(--mo)}
+body.an-zy .o .zy{display:none}
+body.an-py .o .py{display:none}
+body.an-py .o{margin-bottom:4px}
+.may{display:inline-block;font-size:11.5px;background:#ede9fe;color:var(--tim);border-radius:6px;padding:0 6px;margin-right:6px;vertical-align:1px}
+.vi{color:#3d4350;font-size:15px;margin-top:2px;border-top:1px dashed var(--vien);padding-top:8px}
 .tu-luoi{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .tu-luoi .the-cau{margin:0;text-align:center;padding:10px 8px}
-.tu-luoi .zh{font-size:25px;padding:0}
+.tu-luoi .zh{padding:0}
 .tu-luoi .vi{font-size:13.5px;border:0;padding:0;margin:0}
 .thieu{color:#b45309;font-style:italic}
 .trong{text-align:center;color:var(--mo);padding:40px 10px}
@@ -79,12 +92,12 @@ main{max-width:820px;margin:0 auto;padding:14px 12px 130px}
 .nut-luu{margin-top:16px;width:100%;padding:12px;border:0;border-radius:10px;background:var(--son);color:#fff;font-weight:700;font-size:16px}
 #pp-bao{margin-top:12px;padding:10px;border-radius:10px;background:#fef3c7;color:#78350f;font-size:14px;display:none}
 @media (max-width:520px){
-  .zh{font-size:24px}
-  .zh rt{font-size:15px}
+  .o .hz,.dc{font-size:25px}
+  .o .py{font-size:15px}
   .tu-luoi{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
   .nhom button{padding:6px 9px}
 }
-@media (min-width:1000px){.zh{font-size:30px}.zh rt{font-size:17px}}
+@media (min-width:1000px){.o .hz,.dc{font-size:30px}.o .py{font-size:17px}}
 </style>
 </head>
 <body>
@@ -100,11 +113,13 @@ main{max-width:820px;margin:0 auto;padding:14px 12px 130px}
   </div>
   <div class="cai"><div class="hang">
     <div class="nhom" id="g-phan"><button data-v="cau">Bài đọc</button><button data-v="tu">Từ vựng</button></div>
-    <span class="nhan">Giọng</span>
-    <div class="nhom" id="g-vung"><button data-v="Đài Loan">Đài Loan</button><button data-v="Bắc Kinh">Bắc Kinh</button></div>
+    <span class="cum"><span class="nhan">Giọng</span>
+    <div class="nhom" id="g-vung"><button data-v="Đài Loan">Đài Loan</button><button data-v="Bắc Kinh">Bắc Kinh</button></div></span>
     <div class="nhom" id="g-gioi"><button data-v="nữ">Nữ</button><button data-v="nam">Nam</button></div>
-    <span class="nhan">Tốc độ</span>
-    <div class="nhom" id="g-toc"><button data-v="0.6">Chậm</button><button data-v="0.8">Vừa</button><button data-v="1">Thường</button></div>
+    <span class="cum"><span class="nhan">Tốc độ</span>
+    <div class="nhom" id="g-toc"><button data-v="0.6">Chậm</button><button data-v="0.8">Vừa</button><button data-v="1">Thường</button></div></span>
+    <span class="cum"><span class="nhan">Hiện</span>
+    <div class="nhom bat" id="g-hien"><button data-h="zy">ㄅㄆㄇ Chú âm</button><button data-h="py">Bính âm</button></div></span>
   </div></div>
 </header>
 <div id="ds-buoi"><div class="tha"><h3>Các buổi học</h3><div id="ds-trong"></div></div></div>
@@ -145,7 +160,7 @@ function ngayVN(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||"");return m?m[3]+"
 
 var buoi=doc("buoi",null); if(!DATA[buoi]&&DS.length)buoi=DS[DS.length-1].ma;
 var phan="cau", vung=doc("vung","Đài Loan"), gioi=doc("gioi","nữ"), toc=doc("toc",0.8);
-var cho=doc("cho",[]), idx=0, au=null, dangPhat=false, dungO=null;
+var an=doc("an",{}), cho=doc("cho",[]), idx=0, au=null, dangPhat=false, dungO=null;
 function B(){return DATA[buoi]}
 function giongMa(){var g=GIONG.filter(function(x){return x.vung===vung&&x.ten.indexOf("("+gioi+")")>0})[0];return g?g.ma:null}
 function amCo(ma,p){var b=B();return !!(b&&ma&&b.am[ma]&&b.am[ma][p])}
@@ -169,6 +184,7 @@ function veCai(){
   nhom("g-vung",vung,function(v){doiGiong(function(){vung=v;ghi("vung",v)})});
   nhom("g-gioi",gioi,function(v){doiGiong(function(){gioi=v;ghi("gioi",v)})});
   nhom("g-toc",toc,function(v){toc=+v;ghi("toc",toc);if(au)au.playbackRate=toc;veCai()});
+  $$("#g-hien button").forEach(function(b){var h=b.dataset.h,bat=!an[h];b.classList.toggle("chon",bat);document.body.classList.toggle("an-"+h,!bat);b.setAttribute("aria-pressed",bat);b.onclick=function(){an[h]=!an[h];ghi("an",an);veCai()}});
 }
 function veBaoGiong(){
   var el=$("#bao-giong"),ok=!B()||amCo(giongMa(),phan);
@@ -177,14 +193,33 @@ function veBaoGiong(){
   capNhatGio();
 }
 
-function ruby(chu){return chu.map(function(p,i){return p[1]?'<ruby data-i="'+i+'">'+esc(p[0])+'<rt>'+esc(p[1])+'</rt></ruby>':'<span class="dc" data-i="'+i+'">'+esc(p[0])+'</span>'}).join("")}
+// bính âm -> chú âm (cách ghi Đài Loan). Bảng âm tiết không dấu; thanh lấy từ dấu của bính âm
+var ZYB={};"a:ㄚ,ai:ㄞ,an:ㄢ,ang:ㄤ,ao:ㄠ,ba:ㄅㄚ,bai:ㄅㄞ,ban:ㄅㄢ,bang:ㄅㄤ,bao:ㄅㄠ,bei:ㄅㄟ,ben:ㄅㄣ,beng:ㄅㄥ,bi:ㄅㄧ,bian:ㄅㄧㄢ,biang:ㄅㄧㄤ,biao:ㄅㄧㄠ,bie:ㄅㄧㄝ,bin:ㄅㄧㄣ,bing:ㄅㄧㄥ,bo:ㄅㄛ,bong:ㄅㄨㄥ,bu:ㄅㄨ,ca:ㄘㄚ,cai:ㄘㄞ,can:ㄘㄢ,cang:ㄘㄤ,cao:ㄘㄠ,ce:ㄘㄜ,cei:ㄘㄟ,cen:ㄘㄣ,ceng:ㄘㄥ,cha:ㄔㄚ,chai:ㄔㄞ,chan:ㄔㄢ,chang:ㄔㄤ,chao:ㄔㄠ,che:ㄔㄜ,chen:ㄔㄣ,cheng:ㄔㄥ,chi:ㄔ,chong:ㄔㄨㄥ,chou:ㄔㄡ,chu:ㄔㄨ,chua:ㄔㄨㄚ,chuai:ㄔㄨㄞ,chuan:ㄔㄨㄢ,chuang:ㄔㄨㄤ,chui:ㄔㄨㄟ,chun:ㄔㄨㄣ,chuo:ㄔㄨㄛ,ci:ㄘ,cong:ㄘㄨㄥ,cou:ㄘㄡ,cu:ㄘㄨ,cuan:ㄘㄨㄢ,cui:ㄘㄨㄟ,cun:ㄘㄨㄣ,cuo:ㄘㄨㄛ,da:ㄉㄚ,dai:ㄉㄞ,dan:ㄉㄢ,dang:ㄉㄤ,dao:ㄉㄠ,de:ㄉㄜ,dei:ㄉㄟ,den:ㄉㄣ,deng:ㄉㄥ,di:ㄉㄧ,dia:ㄉㄧㄚ,dian:ㄉㄧㄢ,diao:ㄉㄧㄠ,die:ㄉㄧㄝ,din:ㄉㄧㄣ,ding:ㄉㄧㄥ,diu:ㄉㄧㄡ,dong:ㄉㄨㄥ,dou:ㄉㄡ,du:ㄉㄨ,duan:ㄉㄨㄢ,dui:ㄉㄨㄟ,dun:ㄉㄨㄣ,duo:ㄉㄨㄛ,e:ㄜ,ei:ㄟ,en:ㄣ,eng:ㄥ,er:ㄦ,fa:ㄈㄚ,fan:ㄈㄢ,fang:ㄈㄤ,fei:ㄈㄟ,fen:ㄈㄣ,feng:ㄈㄥ,fiao:ㄈㄧㄠ,fo:ㄈㄛ,fou:ㄈㄡ,fu:ㄈㄨ,ga:ㄍㄚ,gai:ㄍㄞ,gan:ㄍㄢ,gang:ㄍㄤ,gao:ㄍㄠ,ge:ㄍㄜ,gei:ㄍㄟ,gen:ㄍㄣ,geng:ㄍㄥ,gong:ㄍㄨㄥ,gou:ㄍㄡ,gu:ㄍㄨ,gua:ㄍㄨㄚ,guai:ㄍㄨㄞ,guan:ㄍㄨㄢ,guang:ㄍㄨㄤ,gui:ㄍㄨㄟ,gun:ㄍㄨㄣ,guo:ㄍㄨㄛ,ha:ㄏㄚ,hai:ㄏㄞ,han:ㄏㄢ,hang:ㄏㄤ,hao:ㄏㄠ,he:ㄏㄜ,hei:ㄏㄟ,hen:ㄏㄣ,heng:ㄏㄥ,hm:ㄏㄇ,hng:ㄏㄋㄍ,hong:ㄏㄨㄥ,hou:ㄏㄡ,hu:ㄏㄨ,hua:ㄏㄨㄚ,huai:ㄏㄨㄞ,huan:ㄏㄨㄢ,huang:ㄏㄨㄤ,hui:ㄏㄨㄟ,hun:ㄏㄨㄣ,huo:ㄏㄨㄛ,ji:ㄐㄧ,jia:ㄐㄧㄚ,jian:ㄐㄧㄢ,jiang:ㄐㄧㄤ,jiao:ㄐㄧㄠ,jie:ㄐㄧㄝ,jin:ㄐㄧㄣ,jing:ㄐㄧㄥ,jiong:ㄐㄩㄥ,jiu:ㄐㄧㄡ,ju:ㄐㄩ,juan:ㄐㄩㄢ,jue:ㄐㄩㄝ,jun:ㄐㄩㄣ,ka:ㄎㄚ,kai:ㄎㄞ,kan:ㄎㄢ,kang:ㄎㄤ,kao:ㄎㄠ,ke:ㄎㄜ,kei:ㄎㄟ,ken:ㄎㄣ,keng:ㄎㄥ,kong:ㄎㄨㄥ,kou:ㄎㄡ,ku:ㄎㄨ,kua:ㄎㄨㄚ,kuai:ㄎㄨㄞ,kuan:ㄎㄨㄢ,kuang:ㄎㄨㄤ,kui:ㄎㄨㄟ,kun:ㄎㄨㄣ,kuo:ㄎㄨㄛ,la:ㄌㄚ,lai:ㄌㄞ,lan:ㄌㄢ,lang:ㄌㄤ,lao:ㄌㄠ,le:ㄌㄜ,lei:ㄌㄟ,len:ㄌㄣ,leng:ㄌㄥ,li:ㄌㄧ,lia:ㄌㄧㄚ,lian:ㄌㄧㄢ,liang:ㄌㄧㄤ,liao:ㄌㄧㄠ,lie:ㄌㄧㄝ,lin:ㄌㄧㄣ,ling:ㄌㄧㄥ,liu:ㄌㄧㄡ,lo:ㄌㄛ,long:ㄌㄨㄥ,lou:ㄌㄡ,lu:ㄌㄨ,luan:ㄌㄨㄢ,lun:ㄌㄨㄣ,luo:ㄌㄨㄛ,lv:ㄌㄩ,lve:ㄌㄩㄝ,m:ㄇ,ma:ㄇㄚ,mai:ㄇㄞ,man:ㄇㄢ,mang:ㄇㄤ,mao:ㄇㄠ,me:ㄇㄜ,mei:ㄇㄟ,men:ㄇㄣ,meng:ㄇㄥ,mi:ㄇㄧ,mian:ㄇㄧㄢ,miao:ㄇㄧㄠ,mie:ㄇㄧㄝ,min:ㄇㄧㄣ,ming:ㄇㄧㄥ,miu:ㄇㄧㄡ,mo:ㄇㄛ,mou:ㄇㄡ,mu:ㄇㄨ,n:ㄋ,na:ㄋㄚ,nai:ㄋㄞ,nan:ㄋㄢ,nang:ㄋㄤ,nao:ㄋㄠ,ne:ㄋㄜ,nei:ㄋㄟ,nen:ㄋㄣ,neng:ㄋㄥ,ng:ㄫ,ni:ㄋㄧ,nia:ㄋㄧㄚ,nian:ㄋㄧㄢ,niang:ㄋㄧㄤ,niao:ㄋㄧㄠ,nie:ㄋㄧㄝ,nin:ㄋㄧㄣ,ning:ㄋㄧㄥ,niu:ㄋㄧㄡ,nong:ㄋㄨㄥ,nou:ㄋㄡ,nu:ㄋㄨ,nuan:ㄋㄨㄢ,nun:ㄋㄨㄣ,nuo:ㄋㄨㄛ,nv:ㄋㄩ,nve:ㄋㄩㄝ,o:ㄛ,ou:ㄡ,pa:ㄆㄚ,pai:ㄆㄞ,pan:ㄆㄢ,pang:ㄆㄤ,pao:ㄆㄠ,pei:ㄆㄟ,pen:ㄆㄣ,peng:ㄆㄥ,pi:ㄆㄧ,pian:ㄆㄧㄢ,piao:ㄆㄧㄠ,pie:ㄆㄧㄝ,pin:ㄆㄧㄣ,ping:ㄆㄧㄥ,po:ㄆㄛ,pou:ㄆㄡ,pu:ㄆㄨ,qi:ㄑㄧ,qia:ㄑㄧㄚ,qian:ㄑㄧㄢ,qiang:ㄑㄧㄤ,qiao:ㄑㄧㄠ,qie:ㄑㄧㄝ,qin:ㄑㄧㄣ,qing:ㄑㄧㄥ,qiong:ㄑㄩㄥ,qiu:ㄑㄧㄡ,qu:ㄑㄩ,quan:ㄑㄩㄢ,que:ㄑㄩㄝ,qun:ㄑㄩㄣ,ran:ㄖㄢ,rang:ㄖㄤ,rao:ㄖㄠ,re:ㄖㄜ,ren:ㄖㄣ,reng:ㄖㄥ,ri:ㄖ,rong:ㄖㄨㄥ,rou:ㄖㄡ,ru:ㄖㄨ,rua:ㄖㄨㄚ,ruan:ㄖㄨㄢ,rui:ㄖㄨㄟ,run:ㄖㄨㄣ,ruo:ㄖㄨㄛ,sa:ㄙㄚ,sai:ㄙㄞ,san:ㄙㄢ,sang:ㄙㄤ,sao:ㄙㄠ,se:ㄙㄜ,sen:ㄙㄣ,seng:ㄙㄥ,sha:ㄕㄚ,shai:ㄕㄞ,shan:ㄕㄢ,shang:ㄕㄤ,shao:ㄕㄠ,she:ㄕㄜ,shei:ㄕㄟ,shen:ㄕㄣ,sheng:ㄕㄥ,shi:ㄕ,shou:ㄕㄡ,shu:ㄕㄨ,shua:ㄕㄨㄚ,shuai:ㄕㄨㄞ,shuan:ㄕㄨㄢ,shuang:ㄕㄨㄤ,shui:ㄕㄨㄟ,shun:ㄕㄨㄣ,shuo:ㄕㄨㄛ,si:ㄙ,song:ㄙㄨㄥ,sou:ㄙㄡ,su:ㄙㄨ,suan:ㄙㄨㄢ,sui:ㄙㄨㄟ,sun:ㄙㄨㄣ,suo:ㄙㄨㄛ,ta:ㄊㄚ,tai:ㄊㄞ,tan:ㄊㄢ,tang:ㄊㄤ,tao:ㄊㄠ,te:ㄊㄜ,tei:ㄊㄟ,teng:ㄊㄥ,ti:ㄊㄧ,tian:ㄊㄧㄢ,tiao:ㄊㄧㄠ,tie:ㄊㄧㄝ,ting:ㄊㄧㄥ,tong:ㄊㄨㄥ,tou:ㄊㄡ,tu:ㄊㄨ,tuan:ㄊㄨㄢ,tui:ㄊㄨㄟ,tun:ㄊㄨㄣ,tuo:ㄊㄨㄛ,wa:ㄨㄚ,wai:ㄨㄞ,wan:ㄨㄢ,wang:ㄨㄤ,wei:ㄨㄟ,wen:ㄨㄣ,weng:ㄨㄥ,wo:ㄨㄛ,wong:ㄨㄥ,wu:ㄨ,xi:ㄒㄧ,xia:ㄒㄧㄚ,xian:ㄒㄧㄢ,xiang:ㄒㄧㄤ,xiao:ㄒㄧㄠ,xie:ㄒㄧㄝ,xin:ㄒㄧㄣ,xing:ㄒㄧㄥ,xiong:ㄒㄩㄥ,xiu:ㄒㄧㄡ,xu:ㄒㄩ,xuan:ㄒㄩㄢ,xue:ㄒㄩㄝ,xun:ㄒㄩㄣ,ya:ㄧㄚ,yan:ㄧㄢ,yang:ㄧㄤ,yao:ㄧㄠ,ye:ㄧㄝ,yi:ㄧ,yin:ㄧㄣ,ying:ㄧㄥ,yo:ㄧㄛ,yong:ㄩㄥ,you:ㄧㄡ,yu:ㄩ,yuan:ㄩㄢ,yue:ㄩㄝ,yun:ㄩㄣ,za:ㄗㄚ,zai:ㄗㄞ,zan:ㄗㄢ,zang:ㄗㄤ,zao:ㄗㄠ,ze:ㄗㄜ,zei:ㄗㄟ,zen:ㄗㄣ,zeng:ㄗㄥ,zha:ㄓㄚ,zhai:ㄓㄞ,zhan:ㄓㄢ,zhang:ㄓㄤ,zhao:ㄓㄠ,zhe:ㄓㄜ,zhei:ㄓㄟ,zhen:ㄓㄣ,zheng:ㄓㄥ,zhi:ㄓ,zhong:ㄓㄨㄥ,zhou:ㄓㄡ,zhu:ㄓㄨ,zhua:ㄓㄨㄚ,zhuai:ㄓㄨㄞ,zhuan:ㄓㄨㄢ,zhuang:ㄓㄨㄤ,zhui:ㄓㄨㄟ,zhun:ㄓㄨㄣ,zhuo:ㄓㄨㄛ,zi:ㄗ,zong:ㄗㄨㄥ,zou:ㄗㄡ,zu:ㄗㄨ,zuan:ㄗㄨㄢ,zui:ㄗㄨㄟ,zun:ㄗㄨㄣ,zuo:ㄗㄨㄛ".split(",").forEach(function(x){var k=x.split(":");ZYB[k[0]]=k[1]});
+var DAU_TH={"\u0304":1,"\u0301":2,"\u030c":3,"\u0300":4};
+function chuAm(py){
+  var d=String(py||"").normalize("NFD").toLowerCase(),th=5,m;
+  for(var c in DAU_TH)if(d.indexOf(c)>=0)th=DAU_TH[c];
+  if((m=/^([a-z\u0308]+)([1-5])$/.exec(d))){d=m[1];th=+m[2]}
+  d=d.replace(/u\u0308|\u0308/g,"v").replace(/[\u0300-\u036f]/g,"").replace(/ü/g,"v");
+  var k=ZYB[d];
+  if(!k&&d==="r"){k="ㄦ";th=1} // chữ 兒 đọc nhập (nhi hoá) ghi riêng là "r"
+  if(!k&&/r$/.test(d)&&ZYB[d.slice(0,-1)])k=ZYB[d.slice(0,-1)]+"ㄦ";
+  return k?{k:k,t:th}:null;
+}
+function oZy(py){
+  var z=chuAm(py);if(!z)return "";
+  var cot=z.k.split("").map(function(x){return "<i>"+x+"</i>"}).join("");
+  return '<span class="zy" aria-hidden="true">'+(z.t===5?'<b class="nhe">˙</b>':'')+'<span class="cot">'+cot+'</span>'+(z.t>1&&z.t<5?'<b class="th">'+" ˊˇˋ".charAt(z.t-1)+'</b>':'')+'</span>';
+}
+function ruby(chu){return chu.map(function(p,i){return p[1]?'<span class="o" data-i="'+i+'"><span class="cg"><span class="hz">'+esc(p[0])+'</span><span class="py">'+esc(p[1])+'</span></span>'+oZy(p[1])+'</span>':'<span class="dc" data-i="'+i+'">'+esc(p[0])+'</span>'}).join("")}
+function viH(x){return (x.vi_may?'<span class="may" title="Bài gốc không có tiếng Việt, máy tự dịch">máy dịch</span>':'')+esc(x.vi)}
 function veBai(){
   var b=B(),el=$("#bai");
   if(!b){el.innerHTML='<div class="trong">Chưa có buổi học. Bấm nút + ở góc trên để gắn link bài.</div>';return}
   if(phan==="cau"){
-    el.innerHTML=b.cau.map(function(c,i){return '<div class="the-cau" data-k="'+i+'"><span class="so">'+(i+1)+'</span><div class="zh">'+ruby(c.chu)+'</div><div class="vi">'+esc(c.vi)+'</div></div>'}).join("");
+    el.innerHTML=b.cau.map(function(c,i){return '<div class="the-cau" data-k="'+i+'"><span class="so">'+(i+1)+'</span><div class="zh">'+ruby(c.chu)+'</div><div class="vi">'+viH(c)+'</div></div>'}).join("");
   }else{
-    el.innerHTML='<div class="tu-luoi">'+b.tu.map(function(w,i){return '<div class="the-cau" data-k="'+i+'"><div class="zh">'+ruby(w.chu)+'</div><div class="vi'+(/chưa ghi/.test(w.vi)?" thieu":"")+'">'+esc(w.vi)+'</div></div>'}).join("")+'</div>';
+    el.innerHTML='<div class="tu-luoi">'+b.tu.map(function(w,i){return '<div class="the-cau" data-k="'+i+'"><div class="zh">'+ruby(w.chu)+'</div><div class="vi'+(/chưa ghi/.test(w.vi)?" thieu":"")+'">'+viH(w)+'</div></div>'}).join("")+'</div>';
   }
   $$("[data-k]",el).forEach(function(c){c.onclick=function(){phatTu(+c.dataset.k,false)}});
   daDanh=[-2,-2];
@@ -222,7 +257,7 @@ function vong(){
 var daDanh=[-2,-2];
 function danhDau(k,ci){
   if(daDanh[0]===k&&daDanh[1]===ci)return;
-  if(daDanh[0]!==k){$$(".the-cau.dang").forEach(function(e){e.classList.remove("dang")});$$("ruby.doc,ruby.qua").forEach(function(e){e.classList.remove("doc","qua")})}
+  if(daDanh[0]!==k){$$(".the-cau.dang").forEach(function(e){e.classList.remove("dang")});$$(".o.doc,.o.qua").forEach(function(e){e.classList.remove("doc","qua")})}
   daDanh=[k,ci];if(k<0)return;
   var the=$('#bai [data-k="'+k+'"]');if(!the)return;
   if(!the.classList.contains("dang")){
@@ -230,7 +265,7 @@ function danhDau(k,ci){
     var r=the.getBoundingClientRect(),tren=$("header").getBoundingClientRect().bottom;
     if(r.top<tren+8||r.bottom>innerHeight-110)the.scrollIntoView({block:"center",behavior:"smooth"});
   }
-  $$("ruby[data-i]",the).forEach(function(e){var i=+e.dataset.i;e.classList.toggle("doc",i===ci);e.classList.toggle("qua",i<ci)});
+  $$(".o[data-i]",the).forEach(function(e){var i=+e.dataset.i;e.classList.toggle("doc",i===ci);e.classList.toggle("qua",i<ci)});
 }
 function veNut(){var b=$("#p-phat");b.innerHTML=dangPhat?IC.pause:IC.play;b.setAttribute("aria-label",dangPhat?"Tạm dừng":"Phát");b.title=dangPhat?"Tạm dừng":"Phát từ câu đang chọn"}
 function capNhatGio(){var b=B(),n=b?(phan==="cau"?b.cau.length:b.tu.length):0;$("#p-gio").textContent=(phan==="cau"?"Câu ":"Từ ")+(n?idx+1:0)+" / "+n}
