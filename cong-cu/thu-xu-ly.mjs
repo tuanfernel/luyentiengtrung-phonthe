@@ -84,14 +84,19 @@ thu("pyRaZy('lǜ') = ㄌㄩˋ", X.pyRaZy && X.pyRaZy("lǜ") === "ㄌㄩˋ");
   const dan = "19:05\n張怡君是我的同修\n19:08\n最近北部非常冷，氣溫降到零下 10 度。   張怡君還保持出去練功點\n19:25\n人身難得\n中土難生\n19:28\n我家人都支持da'fada3fa\n我家人都支持大法\n20:03\n請問ni'shinis中國人嗎？hi\n你是中國人嗎？\n20:14\n很幸運得到了大法\nGần đây tôi bắt đầu luyện công.\n21/12/2026 20:15\n請坐\nMoi ngoi";
   const kq = X.xuLy(X.docChu(dan), td);
   const zh = kq.cau.map(c => c.zh);
-  thu("mỗi dòng chữ Hán là một câu (cần 10, đang " + kq.cau.length + ": " + zh.join(" | ") + ")", kq.cau.length === 10);
+  thu("mỗi dòng chữ Hán là một câu, dòng gõ dở đã bỏ (cần 8, đang " + kq.cau.length + ": " + zh.join(" | ") + ")", kq.cau.length === 8);
   const rac = kq.cau.filter(c => /\d{1,2}[:\/]\d{2}|da'fada|ni'shinis|^hi$/.test(c.vi));
   thu("không câu nào lấy giờ nhắn hay chữ gõ nhầm làm tiếng Việt: " + rac.map(c => c.zh + "=" + c.vi).join("; "), rac.length === 0);
-  thu("dòng gõ nhầm giữa chữ Hán vẫn giữ đủ chữ Hán: " + zh[6], zh[6] === "請問中國人嗎？");
-  thu("câu chưa có tiếng Việt thì để trống cho máy dịch", kq.cau.filter(c => !c.vi).length === 8);
-  thu("tiếng Việt thật vẫn giữ: " + kq.cau[8].vi, kq.cau[8].vi === "Gần đây tôi bắt đầu luyện công.");
-  thu("tiếng Việt không dấu nhiều chữ vẫn giữ: " + kq.cau[9].vi, kq.cau[9].vi === "Moi ngoi");
+  thu("dòng gõ dở có câu viết lại đúng ngay sau thì bỏ", !zh.includes("我家人都支持") && !zh.includes("請問中國人嗎？") && zh.includes("我家人都支持大法") && zh.includes("你是中國人嗎？"));
+  thu("báo đã bỏ 2 dòng gõ dở: " + kq.bao.filter(b => /gõ dở/.test(b)).join(" / "), kq.bao.some(b => /2 dòng gõ dở/.test(b)));
+  thu("câu chưa có tiếng Việt thì để trống cho máy dịch", kq.cau.filter(c => !c.vi).length === 6);
+  thu("tiếng Việt thật vẫn giữ: " + kq.cau[6].vi, kq.cau[6].vi === "Gần đây tôi bắt đầu luyện công.");
+  thu("tiếng Việt không dấu nhiều chữ vẫn giữ: " + kq.cau[7].vi, kq.cau[7].vi === "Moi ngoi");
   thu("báo đã bỏ dòng giờ nhắn: " + kq.bao.filter(b => /giờ/.test(b)).join(" / "), kq.bao.some(b => /7 dòng giờ/.test(b)));
+  thu("thẻ câu không mang dấu nội bộ", kq.cau.every(c => !("go" in c)));
+  // dòng gõ nhầm mà dòng sau là câu khác hẳn thì vẫn giữ (bỏ chữ gõ nhầm, giữ đủ chữ Hán)
+  const k2 = X.xuLy(X.docChu("請問ni'shinis中國人嗎？hi\n今天很冷"), td);
+  thu("gõ nhầm nhưng không có câu viết lại thì giữ: " + k2.cau.map(c => c.zh).join(" | "), k2.cau.length === 2 && k2.cau[0].zh === "請問中國人嗎？" && !k2.cau[0].vi);
 }
 // 6. Dấu phiên bản trong app/index.html phải khớp các file phần quản lý, không thì iPad dùng bản cũ đang giữ trong bộ nhớ đệm
 {

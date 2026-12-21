@@ -241,20 +241,20 @@ function tachBai(khoi) {
       var i = 0, zh = "";
       while (i < t.length && !/[A-Za-zÀ-ɏ]/.test(t[i])) { zh += t[i]; i++; }
       zh = zh.trim();
-      var con = t.slice(i).trim(), py = null, vi = "";
+      var con = t.slice(i).trim(), py = null, vi = "", goNham = false;
       if (con) {
         var p = layBinhAm(con, demHan(zh));
         if (p && p.du) { py = p.py; vi = p.con.trim(); }
         else if (/[\u3400-\u9fff\uf900-\ufaff]/.test(con) && !CHU_VIET.test(con.normalize("NFD"))) {
           // chữ gõ nhầm chen giữa câu chữ Hán "請問ni'shinis中國人嗎？hi": bỏ chữ La-tinh, giữ đủ chữ Hán
           var gonLai = t.replace(/[A-Za-zÀ-ɏ'’0-9]*[A-Za-zÀ-ɏ][A-Za-zÀ-ɏ'’0-9]*/g, "").replace(/\s+/g, " ").trim();
-          racBo.push(t); zh = gonLai;
+          goNham = true; zh = gonLai;
         }
         else if (laCauViet(con)) vi = con;
-        else racBo.push(t);
+        else goNham = true;
       }
-      // dòng toàn chữ Hán nối tiếp đoạn chữ Hán trước (đoạn văn bị ngắt dòng) thì gộp
-      mucMoi(zh, py, vi, cheDoTu);
+      var mm = mucMoi(zh, py, vi, cheDoTu);
+      if (goNham) mm.go = t;
       return;
     }
     // dòng không có chữ Hán ở đầu: bính âm hoặc tiếng Việt của mục trước
@@ -298,6 +298,20 @@ function tachBai(khoi) {
     });
     cuoi = null;
   });
+  // dòng gõ dở (lẫn chữ gõ nhầm) mà dòng ngay sau là câu viết lại đúng thì bỏ dòng gõ dở:
+  // "我家人都支持da'fada3fa" rồi "我家人都支持大法"; "請問ni'shinis中國人嗎？hi" rồi "你是中國人嗎？"
+  var goDo = [];
+  cau = cau.filter(function (c, j) {
+    if (!c.go) return true;
+    var go = c.go; delete c.go;
+    var sau = cau[j + 1], han = Array.from(c.zh).filter(laHan);
+    if (sau && !c.vi && han.length) {
+      var hs = Array.from(sau.zh).filter(laHan), trung = han.filter(function (x) { return hs.indexOf(x) >= 0; }).length;
+      if (trung / han.length >= 0.5) { goDo.push(go); return false; }
+    }
+    racBo.push(go); return true;
+  });
+  tu.forEach(function (w) { if (w.go) { racBo.push(w.go); delete w.go; } });
   // câu dài nhiều câu nhỏ: cắt thành từng câu nếu bính âm và tiếng Việt khớp số câu
   var cauRa = [];
   cau.forEach(function (c) {
@@ -313,6 +327,8 @@ function tachBai(khoi) {
     cauRa.push(c);
   });
   if (soGio) bao.push("Bỏ qua " + soGio + " dòng giờ nhắn tin (vd " + viDuGio + ").");
+  var catNgan = function (x) { return x.length > 40 ? x.slice(0, 40) + "…" : x; };
+  if (goDo.length) bao.push("Bỏ " + goDo.length + " dòng gõ dở vì dòng ngay sau là câu viết lại đúng: " + goDo.slice(0, 3).map(catNgan).join(" · ") + (goDo.length > 3 ? " …" : "") + ".");
   if (racBo.length) bao.push("Bỏ " + racBo.length + " chỗ chữ La-tinh không phải bính âm hay tiếng Việt (có thể gõ nhầm): " + racBo.slice(0, 3).map(function (x) { return x.length > 40 ? x.slice(0, 40) + "…" : x; }).join(" · ") + (racBo.length > 3 ? " …" : "") + ". Câu đó máy sẽ dịch.");
   return { cau: cauRa, tu: tu, bao: bao };
 }
