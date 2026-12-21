@@ -7,6 +7,7 @@ Trang chạy thật: https://hoctiengtrung.tuanfernel.com
 ## Cách app chạy
 - Người quản lý bấm nút + trên app, nhập mật khẩu quản lý, dán link (OneDrive, Google Drive, Google Doc, file .docx) hoặc chọn file Word, kèm ngày, tiêu đề, ghi chú. App tự đọc bài, điền chú âm Đài Loan, thu 4 giọng, cho xem lại chữ còn nghi rồi lưu lên máy chủ.
 - Ở chế độ quản lý, danh sách buổi học có nút ✏️ ở mỗi buổi: sửa ngày, tiêu đề, ghi chú; ẩn với học viên (bật lại lúc nào cũng được); nạp lại từ file gốc khi file vừa sửa chữ; xoá hẳn (có hỏi lại, xoá cả tiếng đọc đã thu). Bài mẫu có sẵn trong app cũng sửa, ẩn, xoá được.
+- File PDF ("file lạ", trình bày không theo mẫu) đi đường AI: app chia chữ thành từng phần, nhờ AI của Cloudflare xếp lại thành thẻ mục (từ, giải nghĩa, ví dụ), rồi đếm lại chữ Hán từng thẻ so với file gốc. Thẻ thiếu hay thừa chữ bị tô vàng để người quản lý xem, có màn "Sửa tay" (cột file gốc bên trái, ô sửa bên phải, nút dán dòng bị rơi). Thẻ vàng vẫn lưu được. Nếu AI không chạy được (chưa bật, hết lượt miễn phí, lỗi) thì app tự đọc PDF theo cách thường và báo rõ. File Word và Google Doc giữ nguyên cách đọc chuẩn, không qua AI.
 - Học viên chỉ mở link lớp để nghe, không cần mật khẩu, không thấy nút ✏️ và không thấy buổi đang ẩn.
 - App hiện từng câu: chữ Hán phồn thể, chú âm dọc bên phải mỗi chữ, bính âm dưới chữ, tiếng Việt dòng riêng. Có nút bật tắt chú âm và bính âm.
 - Chạm (ngón tay hay chuột) vào chữ nào thì đọc từ chữ đó rồi đọc liền tới hết bài; chạm chỗ trống trong thẻ thì đọc riêng câu đó (đang nghe liền thì đọc tiếp). Bấm nút phát để nghe liền cả bài.
@@ -17,6 +18,7 @@ Trang chạy thật: https://hoctiengtrung.tuanfernel.com
 - `cong-cu/nap-buoi.py`: công cụ nạp một buổi mới, tạo dữ liệu và file giọng đọc.
 - `app/quan-ly.js`: các màn của nút + (mật khẩu, nạp bài, thu giọng Azure trên trình duyệt bằng vé ngắn hạn, xem lại, lưu) và của nút ✏️ (sửa, ẩn, nạp lại, xoá). Chỉ tải khi bấm + hay ✏️.
 - `functions/api/[[duong]].js`: máy chủ nhỏ chạy trên Cloudflare Pages Functions: mật khẩu quản lý, tải file từ link, cấp vé giọng đọc, lưu, sửa, xoá bài và tiếng đọc.
+- `cong-cu/mau-ai/`: chữ thô của 3 mục trong file PDF mẫu (`vao-10-12.txt`) và câu trả lời thật của AI cho đoạn đó (`ra-10-12.json`, thẻ 私心 bị AI làm rơi 20 chữ), dùng cho bài kiểm tra.
 - `cong-cu/thu-xu-ly.mjs`: bài kiểm tra bộ xử lý (`node cong-cu/thu-xu-ly.mjs`).
 - `app/xu-ly.js`: bộ xử lý bài của app (chạy được trong trình duyệt và bằng node). Đọc file Word, tách chữ Hán, bính âm, tiếng Việt; điền chú âm theo cách đọc chuẩn Đài Loan (thanh gốc như sách, 一 là ㄧ, 不 là ㄅㄨˋ); bính âm trong file giữ nguyên, thiếu thì suy từ chú âm.
 - `app/tu-dien/tw.txt`: bảng cách đọc Đài Loan, dựng bằng `cong-cu/dung-tu-dien.py`.
@@ -38,6 +40,7 @@ Giọng đọc: nếu máy nạp có khoá Azure Speech ở `~/.config/tapdoc/az
 ## Cài đặt trên Cloudflare (dự án Pages "hoctiengtrung")
 - Kho KV gắn tên `KHO`: lưu mật khẩu quản lý (đã băm), danh sách buổi, bài và file tiếng đọc. Gói miễn phí 1 GB, mỗi buổi khoảng 8 MB, chứa được khoảng 120 buổi.
 - Biến `AZURE_SPEECH_REGION` và biến bí mật `AZURE_SPEECH_KEY`. Khoá Azure chỉ nằm ở mục bí mật của Cloudflare, không bao giờ vào repo hay trang học viên.
+- Gắn Workers AI với tên `AI` (mục Settings, Bindings của dự án Pages) để nạp được file PDF qua AI. Mô hình `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. Gói miễn phí 10.000 neuron mỗi ngày; file PDF mẫu 50 mục tốn khoảng 3.800 neuron (chừng 38% lượt một ngày). Chưa gắn thì PDF vẫn nạp được theo cách thường.
 - Không dùng wrangler.toml (sẽ đè lên cài đặt trên trang Cloudflare).
 - Lần đầu bấm + trên app thật, người bấm đầu tiên được đặt mật khẩu quản lý.
 - Chạy thử trên máy: `npx wrangler@3 pages dev app --kv KHO` với file `.dev.vars` chứa hai biến Azure (file này không đưa vào repo).

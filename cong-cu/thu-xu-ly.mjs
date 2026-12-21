@@ -30,5 +30,44 @@ thu("pyRaZy('tā') = ㄊㄚ", X.pyRaZy && X.pyRaZy("tā") === "ㄊㄚ");
 thu("pyRaZy('me') = ˙ㄇㄜ", X.pyRaZy && X.pyRaZy("me") === "˙ㄇㄜ");
 thu("pyRaZy('lǜ') = ㄌㄩˋ", X.pyRaZy && X.pyRaZy("lǜ") === "ㄌㄩˋ");
 
+// 5. File lạ qua AI: chia khúc, đếm lại chữ Hán để bắt chỗ AI làm rơi, xếp thành thẻ, sửa tay
+{
+  const vao = fs.readFileSync(path.join(goc, "cong-cu", "mau-ai", "vao-10-12.txt"), "utf8");
+  const ra = JSON.parse(fs.readFileSync(path.join(goc, "cong-cu", "mau-ai", "ra-10-12.json"), "utf8"));
+  const khuc = X.chiaKhuc(vao, 2);
+  thu("chia khúc theo số mục: 3 mục, mỗi khúc 2 mục ra 2 khúc (đang ra " + khuc.length + ")", khuc.length === 2 && khuc[1].dong[0].trim() === "12");
+  thu("chia khúc không mất dòng nào", khuc.reduce((a, k) => a + k.dong.length, 0) === vao.split("\n").length);
+  thu("nhãn 【解釋 / Giải nghĩa】 và dòng 例 không tính là chữ bài", X.hanCua("【解釋 / Giải nghĩa】\n例\n私心").join("") === "私心");
+  const ds = JSON.parse(JSON.stringify(ra.the)), rac = X.khopThe(ds, { tu: 0, dong: vao.split("\n") });
+  const [a, b, c] = ds.map(t => t._k);
+  thu("thẻ 怨恨心 đủ chữ, không vàng (thiếu " + a.thieu + ", thừa " + a.thua + ")", !a.vang && a.thieu === 0);
+  thu("thẻ 著急心 đủ chữ, không vàng", !b.vang && b.thieu === 0);
+  thu("thẻ 私心 bị AI cắt nửa ví dụ thì tô vàng, thiếu 20 chữ (đang thiếu " + c.thieu + ")", c.vang && c.thieu === 20);
+  thu("dòng AI làm rơi được chỉ ra: " + c.roi.map(i => c.dong[i]).join(" | "), c.roi.length === 1 && c.dong[c.roi[0]].startsWith("方便"));
+  thu("không có chữ Hán nào nằm ngoài thẻ", rac.length === 0);
+  const bai = X.xepAi(ds, td);
+  thu("xếp ra 3 thẻ mục đánh số 1-3", bai.muc.length === 3 && bai.muc.map(m => m.so).join() === "1,2,3");
+  thu("mỗi thẻ có 3 đoạn đọc: từ, giải nghĩa, ví dụ (" + bai.cau.map(x => x.l).join(",") + ")", bai.cau.length === 9 && bai.cau.slice(0, 3).map(x => x.l).join() === "tu,giai-nghia,vi-du");
+  thu("từ của thẻ vào danh sách từ: " + bai.tu.map(x => x.zh).join(" "), bai.tu.map(x => x.zh).join() === "怨恨心,著急心,私心");
+  thu("bính âm có trong file giữ nguyên: " + bai.cau[0].py, bai.cau[0].py === "yuàn hèn xīn" || bai.cau[0].py.replace(/\s/g, "") === "yuànhènxīn");
+  thu("đoạn đọc nào cũng đủ chú âm cho từng chữ", bai.cau.every(x => x.chu.every(ch => !/\p{Script=Han}/u.test(ch[0]) || ch[2])));
+  thu("bỏ emoji 📖 ở đầu ví dụ", !bai.cau[2].zh.includes("📖") && bai.cau[2].zh.startsWith("父母"));
+  thu("thẻ 私心 giữ dòng gốc để sửa tay", bai.muc[2].vang && bai.muc[2].goc.length > 0 && !bai.muc[0].vang);
+  const vd = bai.cau.findIndex(x => x.m === 2 && x.l === "vi-du");
+  const phan = bai.cau.filter(x => x.m === 2).map(x => ({ zh: x.zh, vi: x.vi }));
+  phan[2].zh += "方便，不願意為同修或眾生付出，私心便是一堵牆。";
+  const sua = X.suaThe(bai, 2, phan, td);
+  thu("báo đúng đoạn đã đổi chữ: " + sua.doi, sua.doi.join() === String(vd) && sua.doiTu.length === 0);
+  thu("dán phần thiếu vào ví dụ thì hết vàng (còn thiếu " + bai.muc[2].thieu + ")", !bai.muc[2].vang && bai.muc[2].thieu === 0);
+  thu("đoạn đã sửa có đánh dấu sửa và đủ chú âm", bai.cau[vd].sua && bai.cau[vd].chu.filter(ch => /\p{Script=Han}/u.test(ch[0])).every(ch => ch[2]));
+  thu("đoạn không sửa giữ nguyên", !bai.cau[vd - 1].sua);
+  // sửa chữ của từ: danh sách từ vựng đổi theo
+  const p2 = bai.cau.filter(x => x.m === 1).map(x => ({ zh: x.zh, vi: x.vi }));
+  p2[0].zh = "著急"; p2[0].vi = "Nóng vội";
+  const s2 = X.suaThe(bai, 1, p2, td);
+  thu("sửa chữ của từ thì từ vựng đổi theo: " + bai.tu[1].zh + " / " + bai.tu[1].vi, bai.tu[1].zh === "著急" && bai.tu[1].vi === "Nóng vội" && s2.doiTu.join() === "1");
+  thu("thẻ vốn đủ chữ, sửa xong vẫn không tô vàng", !bai.muc[1].vang);
+}
+
 console.log(hong ? `${hong} chỗ SAI` : "Tất cả đúng");
 process.exit(hong ? 1 : 0);
