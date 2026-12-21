@@ -47,6 +47,12 @@ function datDau(s, t) {
   return (s.slice(0, i) + co + s.slice(i + 1)).replace(/v/g, "ü");
 }
 function zyRaPy(z) { var a = tachZy(z); return a.s ? datDau(a.s, a.t) : ""; }
+// bính âm có dấu -> chú âm: "tā" -> "ㄊㄚ", "me" -> "˙ㄇㄜ" (dùng khi anh chọn lấy chú âm theo bính âm anh viết)
+function pyRaZy(py) {
+  var b = boDau(py), k = ZYB[b.s];
+  if (!k) return "";
+  return (b.t === 5 ? "˙" : "") + k + (b.t > 1 && b.t < 5 ? " ˊˇˋ".charAt(b.t - 1) : "");
+}
 
 /* ---------- loại chữ ---------- */
 function laHan(c) { var n = c.codePointAt(0); return (n >= 0x4e00 && n <= 0x9fff) || (n >= 0x3400 && n <= 0x4dbf) || (n >= 0xf900 && n <= 0xfaff) || (n >= 0x20000 && n <= 0x2ffff); }
@@ -70,6 +76,9 @@ function TuDien(txt) {
   // chữ hư hay gặp trong câu: âm mặc định theo cách dùng trong câu, không theo từ ghép
   var MD = { "了": "˙ㄌㄜ", "著": "˙ㄓㄜ", "得": "˙ㄉㄜ", "還": "ㄏㄞˊ", "都": "ㄉㄡ", "的": "˙ㄉㄜ", "們": "˙ㄇㄣ", "麼": "˙ㄇㄜ", "嗎": "˙ㄇㄚ", "吧": "˙ㄅㄚ", "呢": "˙ㄋㄜ", "啊": "˙ㄚ", "喔": "ㄛ" };
   Object.keys(MD).forEach(function (c) { var r = C[c] || []; C[c] = [MD[c]].concat(r.filter(function (x) { return x !== MD[c]; })); });
+  // từ mà cách đọc đầu tiên của từ điển là nghĩa ít gặp (不是 ˙ㄕ là "lỗi lầm"): đưa cách đọc hay dùng trong câu lên trước
+  var MDW = { "不是": "ㄅㄨˋ ㄕˋ" };
+  Object.keys(MDW).forEach(function (w) { var r = W[w] || []; W[w] = [MDW[w]].concat(r.filter(function (x) { return x !== MDW[w]; })); });
   return { C: C, W: W, dai: dai };
 }
 
@@ -233,7 +242,7 @@ function tachBai(khoi) {
     if (!cuoi) {
       var gon = function (x) { return boDau(x).s.replace(/[^a-z\u00c0-\u1ef9]/g, ""); }, g = gon(t);
       var lap = cau.concat(tu).some(function (m) { return (m.py && gon(m.py.join("")) === g) || (m.vi && gon(m.vi) === g); });
-      bao.push((lap ? "Bỏ qua dòng lặp lại: " : "Bỏ qua dòng không gắn được với câu nào: ") + t.slice(0, 60)); return;
+      bao.push((lap ? "Bỏ qua dòng lặp lại: " : "Bỏ qua dòng không gắn được với câu nào: ") + (t.length > 60 ? t.slice(0, 60) + "…" : t)); return;
     }
     if (!cuoi.py) {
       var can = demHan(cuoi.zh), p2 = layBinhAm(t, can);
@@ -246,9 +255,9 @@ function tachBai(khoi) {
       }
     }
     if (cuoi.py && !cuoi.vi && layBinhAm(t, 3) && layBinhAm(t, 3).du && !CHU_VIET.test(t.normalize("NFD"))) {
-      bao.push("Bỏ qua dòng bính âm lặp lại: " + t.slice(0, 60)); return;
+      bao.push("Bỏ qua dòng bính âm lặp lại: " + (t.length > 60 ? t.slice(0, 60) + "…" : t)); return;
     }
-    if (cuoi.vi && cuoi.py) { bao.push("Bỏ qua dòng thừa (câu đã đủ bính âm và tiếng Việt): " + t.slice(0, 60)); return; }
+    if (cuoi.vi && cuoi.py) { bao.push("Bỏ qua dòng thừa (câu đã đủ bính âm và tiếng Việt): " + (t.length > 60 ? t.slice(0, 60) + "…" : t)); return; }
     cuoi.vi = (cuoi.vi ? cuoi.vi + " " : "") + t;
   }
   khoi.forEach(function (b) {
@@ -319,9 +328,12 @@ function dienAm(muc, td) {
       chon = "ㄦ";
     } else {
       chon = cacAm[0] || "";
+      // máy tự chọn giữa nhiều cách đọc thì đưa vào danh sách xem lại:
+      // chữ đứng riêng có cách đọc khác vần; hoặc từ ghép có nhiều cách đọc khác nhau ở chữ này (東西 ˙ㄒㄧ hay ㄒㄧ)
+      var amTu = tp ? tp.am.filter(function (z, k) { return z && tp.am.indexOf(z) === k; }) : [];
       var khac = (td.C[c] || []).filter(function (z) { return tachZy(z).s !== tachZy(chon).s; });
-      can = !tp && khac.length > 0 && !/^[了著得還都的們麼嗎吧呢啊]$/.test(c);
-      if (can) duyet.push({ chu: c, vi_tri: i, ly_do: "nhieu_am", zy: chon, chon: td.C[c] });
+      can = (tp ? amTu.length > 1 : khac.length > 0) && !/^[了著得還都的們麼嗎吧呢啊]$/.test(c);
+      if (can) duyet.push({ chu: c, vi_tri: i, ly_do: "nhieu_am", zy: chon, chon: tp ? amTu : td.C[c], tu: tp && tp.w });
       if (!cacAm.length) duyet.push({ chu: c, vi_tri: i, ly_do: "khong_co", zy: "" });
     }
     chu[i] = [c, pyThay || zyRaPy(chon), chon];
@@ -346,11 +358,11 @@ function xuLy(khoi, td) {
     });
   }
   var cau = lam(bai.cau, "cau"), tu = lam(bai.tu, "tu");
-  if (gian.length) bai.bao.push("Có chữ giản thể: " + gian.join(" ") + ". Thầy xem lại file gốc.");
+  if (gian.length) bai.bao.push("Có chữ giản thể: " + gian.join(" ") + ". Anh xem lại file gốc.");
   return { cau: cau, tu: tu, duyet: duyet, bao: bai.bao };
 }
 
 var API = { TuDien: TuDien, docDocx: docDocx, docChu: docChu, tachBai: tachBai, dienAm: dienAm, xuLy: xuLy,
-            boDau: boDau, tachZy: tachZy, zyRaPy: zyRaPy, datDau: datDau, layBinhAm: layBinhAm, tachAmTiet: tachAmTiet };
+            boDau: boDau, tachZy: tachZy, zyRaPy: zyRaPy, pyRaZy: pyRaZy, datDau: datDau, layBinhAm: layBinhAm, tachAmTiet: tachAmTiet };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else goc.TAPDOC_XL = API;
 })(typeof window !== "undefined" ? window : globalThis);

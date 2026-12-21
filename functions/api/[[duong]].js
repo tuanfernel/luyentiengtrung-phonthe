@@ -1,0 +1,194 @@
+// Máy chủ nhỏ của app tập đọc (Cloudflare Pages Functions), mọi đường /api/...
+// Cần: kho KV gắn tên KHO; khoá giọng đọc Azure ở biến bí mật AZURE_SPEECH_KEY và AZURE_SPEECH_REGION.
+// Học viên chỉ ĐỌC (danh sách buổi, bài, tiếng). Thêm, lưu bài và lấy vé giọng đọc cần mật khẩu quản lý.
+//
+// Trong kho KV:
+//   cai:mk     mật khẩu quản lý đã băm (PBKDF2, có muối), anh tự đặt lần đầu
+//   cai:khoa   khoá ký vé đăng nhập (ngẫu nhiên, tạo lần đầu)
+//   sai:<ip>   số lần nhập sai, tự xoá sau 15 phút
+//   ds         danh sách buổi học
+//   bai:<ma>   một buổi học (JSON)
+//   am:<ten>   một file tiếng đọc (mp3)
+
+const VE_NGAN = 12 * 3600, VE_DAI = 180 * 86400;  // vé đăng nhập: 12 giờ, hoặc 180 ngày nếu "nhớ trên máy"
+const SAI_TOI_DA = 5, KHOA_PHUT = 15;
+const LAP_BAM = 20000;                             // vòng PBKDF2 (gói miễn phí giới hạn thời gian máy cho mỗi lần gọi)
+const TAI_TOI_DA = 20 * 1024 * 1024;
+
+const enc = new TextEncoder();
+function b64(buf) { let s = ""; for (const x of new Uint8Array(buf)) s += String.fromCharCode(x); return btoa(s); }
+function ub64(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+function b64url(s) { return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function json(d, st = 200, them = {}) {
+  return new Response(JSON.stringify(d), { status: st, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...them } });
+}
+function loi(thongBao, st = 400) { return json({ loi: thongBao }, st); }
+
+async function bam(mk, muoi, lap) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(mk), "PBKDF2", false, ["deriveBits"]);
+  return b64(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: muoi, iterations: lap }, k, 256));
+}
+function bangNhau(a, b) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
+async function khoaKy(env) {
+  let k = await env.KHO.get("cai:khoa");
+  if (!k) { k = b64(crypto.getRandomValues(new Uint8Array(32))); await env.KHO.put("cai:khoa", k); }
+  return crypto.subtle.importKey("raw", ub64(k), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+}
+async function taoVe(env, nho) {
+  const than = b64url(JSON.stringify({ h: Math.floor(Date.now() / 1000) + (nho ? VE_DAI : VE_NGAN) }));
+  const ky = b64url(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", await khoaKy(env), enc.encode(than)))));
+  return than + "." + ky;
+}
+async function laQuanLy(req, env) {
+  const ve = req.headers.get("x-quan-ly") || "";
+  const [than, ky] = ve.split(".");
+  if (!than || !ky) return false;
+  try {
+    const kyB = Uint8Array.from(atob(ky.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+    if (!await crypto.subtle.verify("HMAC", await khoaKy(env), kyB, enc.encode(than))) return false;
+    const d = JSON.parse(atob(than.replace(/-/g, "+").replace(/_/g, "/")));
+    return d.h > Date.now() / 1000;
+  } catch (e) { return false; }
+}
+
+/* ---------- đăng nhập ---------- */
+async function datMatKhau(req, env) {
+  if (await env.KHO.get("cai:mk")) return loi("Đã có mật khẩu quản lý rồi.", 409);
+  const { mk, nho } = await req.json().catch(() => ({}));
+  if (!mk || String(mk).length < 6) return loi("Mật khẩu cần ít nhất 6 ký tự.");
+  const muoi = crypto.getRandomValues(new Uint8Array(16));
+  await env.KHO.put("cai:mk", JSON.stringify({ muoi: b64(muoi), bam: await bam(String(mk), muoi, LAP_BAM), lap: LAP_BAM }));
+  return json({ ve: await taoVe(env, !!nho) });
+}
+async function dangNhap(req, env) {
+  const ip = req.headers.get("cf-connecting-ip") || "?", kSai = "sai:" + ip;
+  const sai = +(await env.KHO.get(kSai) || 0);
+  if (sai >= SAI_TOI_DA) return loi(`Nhập sai ${SAI_TOI_DA} lần rồi. Anh chờ ${KHOA_PHUT} phút rồi thử lại.`, 429);
+  const luu = JSON.parse(await env.KHO.get("cai:mk") || "null");
+  if (!luu) return loi("Chưa có mật khẩu quản lý.", 404);
+  const { mk, nho } = await req.json().catch(() => ({}));
+  if (mk && bangNhau(await bam(String(mk), ub64(luu.muoi), luu.lap), luu.bam)) {
+    if (sai) await env.KHO.delete(kSai);
+    return json({ ve: await taoVe(env, !!nho) });
+  }
+  await env.KHO.put(kSai, String(sai + 1), { expirationTtl: KHOA_PHUT * 60 });
+  const con = SAI_TOI_DA - sai - 1;
+  return loi(con > 0 ? `Sai mật khẩu. Còn ${con} lần thử.` : `Sai ${SAI_TOI_DA} lần. Anh chờ ${KHOA_PHUT} phút rồi thử lại.`, 401);
+}
+
+/* ---------- tải file từ link (Google Doc, Google Drive, OneDrive, link thẳng .docx/.pdf) ---------- */
+async function taiOneDrive(link) {
+  // link chia sẻ OneDrive cá nhân: xin vé khách của Microsoft rồi lấy file qua đường chia sẻ
+  const r = await fetch("https://api-badgerp.svc.ms/v1.0/token", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ appId: "5cbed6ac-a083-4e14-b191-b4ba07653de2" }) });
+  const ve = r.ok ? (await r.json()).token : null;
+  if (!ve) throw new Error("OneDrive không cho tải lúc này. Anh tải file về máy rồi chọn file giúp em.");
+  const ma = "u!" + b64url(unescape(encodeURIComponent(link)));
+  return fetch(`https://my.microsoftpersonalcontent.com/_api/v2.0/shares/${ma}/driveitem/content`, { headers: { authorization: "Badger " + ve, prefer: "autoredeem" } });
+}
+function loaiFile(u8) {
+  if (u8[0] === 0x50 && u8[1] === 0x4b) return "docx";
+  if (u8[0] === 0x25 && u8[1] === 0x50 && u8[2] === 0x44 && u8[3] === 0x46) return "pdf";
+  return null;
+}
+async function taiFile(url) {
+  let u; try { u = new URL(url); } catch (e) { throw new Error("Link chưa đúng."); }
+  if (u.protocol !== "https:") throw new Error("Link cần bắt đầu bằng https://");
+  let m, r;
+  if (u.hostname === "docs.google.com" && (m = /\/document\/d\/([\w-]+)/.exec(u.pathname))) {
+    r = await fetch(`https://docs.google.com/document/d/${m[1]}/export?format=docx`, { redirect: "follow" });
+  } else if (/(^|\.)drive\.google\.com$/.test(u.hostname) || u.hostname === "docs.google.com") {
+    const id = (/\/d\/([\w-]+)/.exec(u.pathname) || [])[1] || u.searchParams.get("id");
+    if (!id) throw new Error("Không nhận ra link Google Drive.");
+    r = await fetch(`https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`, { redirect: "follow" });
+  } else if (u.hostname === "1drv.ms" || /(^|\.)onedrive\.live\.com$/.test(u.hostname)) {
+    r = await taiOneDrive(url);
+  } else if (/\.sharepoint\.com$/.test(u.hostname)) {
+    u.searchParams.set("download", "1");
+    r = await fetch(u.toString(), { redirect: "follow" });
+  } else {
+    r = await fetch(u.toString(), { redirect: "follow" });
+  }
+  if (!r.ok) throw new Error(r.status === 401 || r.status === 403 || r.status === 404
+    ? "Không tải được: link chưa mở chia sẻ. Anh để chế độ \"ai có link đều xem được\"."
+    : "Không tải được file (mã lỗi " + r.status + ").");
+  const buf = new Uint8Array(await r.arrayBuffer());
+  if (buf.length > TAI_TOI_DA) throw new Error("File lớn quá 20 MB.");
+  const loai = loaiFile(buf);
+  if (!loai) throw new Error("Link không ra file Word hay PDF. Có thể link chưa mở chia sẻ \"ai có link đều xem được\".");
+  return { buf, loai };
+}
+
+/* ---------- tiếng đọc: phát được cả khi học viên tua (Safari cần trả từng khúc) ---------- */
+async function guiAm(req, env, ten) {
+  const buf = await env.KHO.get("am:" + ten, "arrayBuffer");
+  if (!buf) return new Response("Không có", { status: 404 });
+  const n = buf.byteLength, h = { "content-type": "audio/mpeg", "accept-ranges": "bytes", "cache-control": "public, max-age=31536000, immutable" };
+  const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get("range") || "");
+  if (m && (m[1] || m[2])) {
+    let a = m[1] ? +m[1] : n - +m[2], b = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
+    if (a >= n || a > b) return new Response(null, { status: 416, headers: { "content-range": `bytes */${n}` } });
+    return new Response(buf.slice(a, b + 1), { status: 206, headers: { ...h, "content-range": `bytes ${a}-${b}/${n}`, "content-length": String(b - a + 1) } });
+  }
+  return new Response(buf, { headers: { ...h, "content-length": String(n) } });
+}
+
+const TEN = /^[a-z0-9][a-z0-9-]{0,80}$/i;
+async function docDs(env) { return JSON.parse(await env.KHO.get("ds") || "[]"); }
+
+export async function onRequest({ request: req, env, params }) {
+  if (!env.KHO) return loi("Máy chủ chưa gắn kho lưu bài.", 500);
+  const duong = [].concat(params.duong || []), viec = duong[0] || "", M = req.method;
+  try {
+    // ----- ai cũng dùng được -----
+    if (viec === "trang-thai" && M === "GET") return json({ coMatKhau: !!(await env.KHO.get("cai:mk")), quanLy: await laQuanLy(req, env) });
+    if (viec === "dat-mk" && M === "POST") return datMatKhau(req, env);
+    if (viec === "dang-nhap" && M === "POST") return dangNhap(req, env);
+    if (viec === "ds" && M === "GET") {
+      const ql = await laQuanLy(req, env);
+      return json((await docDs(env)).filter(x => ql || !x.an));
+    }
+    if (viec === "bai" && M === "GET" && TEN.test(duong[1] || "")) {
+      const s = await env.KHO.get("bai:" + duong[1]);
+      if (!s) return loi("Không có buổi này.", 404);
+      if (JSON.parse(s).an && !await laQuanLy(req, env)) return loi("Không có buổi này.", 404);
+      return new Response(s, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-cache" } });
+    }
+    if (viec === "am" && (M === "GET" || M === "HEAD") && TEN.test(duong[1] || "")) return guiAm(req, env, duong[1]);
+
+    // ----- từ đây cần mật khẩu quản lý -----
+    if (!await laQuanLy(req, env)) return loi("Cần mật khẩu quản lý.", 401);
+
+    if (viec === "tai" && M === "POST") {
+      const { url } = await req.json().catch(() => ({}));
+      try {
+        const f = await taiFile(String(url || ""));
+        return new Response(f.buf, { headers: { "content-type": f.loai === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "x-loai": f.loai, "cache-control": "no-store" } });
+      } catch (e) { return loi(e.message, 422); }
+    }
+    if (viec === "ve-giong" && M === "GET") {
+      if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) return loi("Máy chủ chưa có khoá giọng đọc.", 503);
+      const r = await fetch(`https://${env.AZURE_SPEECH_REGION}.api.cognitive.microsoft.com/sts/v1.0/issueToken`, { method: "POST", headers: { "Ocp-Apim-Subscription-Key": env.AZURE_SPEECH_KEY, "content-length": "0" } });
+      if (!r.ok) return loi("Dịch vụ giọng đọc từ chối (mã " + r.status + ").", 502);
+      return json({ ve: await r.text(), vung: env.AZURE_SPEECH_REGION });
+    }
+    if (viec === "am" && M === "PUT" && TEN.test(duong[1] || "")) {
+      const buf = await req.arrayBuffer();
+      if (!buf.byteLength || buf.byteLength > 24 * 1024 * 1024) return loi("File tiếng không hợp lệ.");
+      await env.KHO.put("am:" + duong[1], buf);
+      return json({ ok: true });
+    }
+    if (viec === "bai" && M === "POST") {
+      const b = await req.json().catch(() => null);
+      if (!b || !TEN.test(b.ma || "") || !/^\d{4}-\d{2}-\d{2}$/.test(b.ngay || "") || !Array.isArray(b.cau)) return loi("Dữ liệu buổi học chưa đủ.");
+      await env.KHO.put("bai:" + b.ma, JSON.stringify(b));
+      const ds = (await docDs(env)).filter(x => x.ma !== b.ma);
+      ds.push({ ma: b.ma, ngay: b.ngay, tieude: b.tieude || "", ghichu: b.ghichu || "", an: !!b.an });
+      ds.sort((x, y) => x.ngay < y.ngay ? -1 : x.ngay > y.ngay ? 1 : 0);
+      await env.KHO.put("ds", JSON.stringify(ds));
+      return json({ ok: true, ma: b.ma });
+    }
+    return loi("Không có việc này.", 404);
+  } catch (e) {
+    return loi("Máy chủ gặp lỗi: " + (e && e.message || e), 500);
+  }
+}

@@ -1,3 +1,5 @@
 *.moc.json
 *.tho.mp3
 __pycache__/
+.dev.vars
+.wrangler/
