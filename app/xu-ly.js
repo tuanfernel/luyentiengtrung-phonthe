@@ -199,11 +199,22 @@ function catCauPy(py, zhCau) {  // chia mảng âm tiết theo số chữ Hán t
 }
 
 var NHAN_BO = /^(中文\s*[（(]\s*[繁正]體\s*[）)]|繁體|中文|tiếng việt|tiếng trung|pinyin|bính âm|phiên âm|chú âm|dịch|nghĩa|chữ hán|từ vựng|từ mới)\s*[:：]?\s*/i;
+// dòng chỉ có giờ hoặc ngày nhắn tin (copy từ Zalo, Messenger): "19:08", "8:05 PM", "21/12/2026 20:15"
+var GIO_NHAN = /^(\d{1,2}[:h]\d{2}(\s*(am|pm|sa|ch))?|\d{1,2}[\/.-]\d{1,2}([\/.-]\d{2,4})?)(\s+(\d{1,2}[:h]\d{2}(\s*(am|pm|sa|ch))?|\d{1,2}[\/.-]\d{1,2}([\/.-]\d{2,4})?))*$/i;
+// chữ La-tinh có giống tiếng Việt (hay câu dịch) không, hay chỉ là chữ gõ nhầm "da'fada3fa", "hi"
+function laCauViet(x) {
+  x = String(x || "").trim();
+  if (!x || /[\u3400-\u9fff\uf900-\ufaff]/.test(x)) return false;
+  if (CHU_VIET.test(x.normalize("NFD"))) return true;
+  var tu = x.split(/\s+/).filter(function (w) { return /[A-Za-zÀ-ɏ]/.test(w); });
+  if (tu.length < 2) return false;
+  return !tu.some(function (w) { return /[A-Za-z][0-9]|[0-9][A-Za-z]|[A-Za-z]'[A-Za-z]/.test(w); });
+}
 function laDauMuc(t) { return /^(đoạn|bài|phần|câu)\s*\d+\s*[:.]?$/i.test(t) || /^phần từ vựng/i.test(t) || /^từ vựng\s*:?$/i.test(t); }
 
 /* tachBai(khoi) -> {cau:[{zh,py:[..]|null,vi}], tu:[...], bao:[lời báo]} */
 function tachBai(khoi) {
-  var cau = [], tu = [], bao = [], cuoi = null, cheDoTu = false;
+  var cau = [], tu = [], bao = [], cuoi = null, cheDoTu = false, soGio = 0, viDuGio = "", racBo = [];
   function mucMoi(zh, py, vi, laTu) {
     var m = { zh: zh, py: py || null, vi: vi || "" };
     (laTu ? tu : cau).push(m); cuoi = m; return m;
@@ -213,6 +224,7 @@ function tachBai(khoi) {
     if (!t) return;
     if (laDauMuc(t)) { if (/từ vựng/i.test(t)) cheDoTu = true; else cheDoTu = false; cuoi = null; return; }
     t = t.replace(NHAN_BO, "").trim(); if (!t) return;
+    if (GIO_NHAN.test(t)) { soGio++; if (!viDuGio) viDuGio = t; return; }
     var dau = 0; while (dau < t.length && !laHan(t[dau]) && t[dau] !== "（" && /[\s]/.test(t[dau])) dau++;
     if (laHan(t.codePointAt(0) > 0xffff ? String.fromCodePoint(t.codePointAt(0)) : t[0])) {
       // từ vựng viết trong dòng: "同修 tóngxiū: đồng tu,講真相 jiǎng zhēnxiàng: giảng chân tướng,"
@@ -232,7 +244,14 @@ function tachBai(khoi) {
       var con = t.slice(i).trim(), py = null, vi = "";
       if (con) {
         var p = layBinhAm(con, demHan(zh));
-        if (p && p.du) { py = p.py; vi = p.con.trim(); } else vi = con;
+        if (p && p.du) { py = p.py; vi = p.con.trim(); }
+        else if (/[\u3400-\u9fff\uf900-\ufaff]/.test(con) && !CHU_VIET.test(con.normalize("NFD"))) {
+          // chữ gõ nhầm chen giữa câu chữ Hán "請問ni'shinis中國人嗎？hi": bỏ chữ La-tinh, giữ đủ chữ Hán
+          var gonLai = t.replace(/[A-Za-zÀ-ɏ'’0-9]*[A-Za-zÀ-ɏ][A-Za-zÀ-ɏ'’0-9]*/g, "").replace(/\s+/g, " ").trim();
+          racBo.push(t); zh = gonLai;
+        }
+        else if (laCauViet(con)) vi = con;
+        else racBo.push(t);
       }
       // dòng toàn chữ Hán nối tiếp đoạn chữ Hán trước (đoạn văn bị ngắt dòng) thì gộp
       mucMoi(zh, py, vi, cheDoTu);
@@ -258,6 +277,7 @@ function tachBai(khoi) {
       bao.push("Bỏ qua dòng bính âm lặp lại: " + (t.length > 60 ? t.slice(0, 60) + "…" : t)); return;
     }
     if (cuoi.vi && cuoi.py) { bao.push("Bỏ qua dòng thừa (câu đã đủ bính âm và tiếng Việt): " + (t.length > 60 ? t.slice(0, 60) + "…" : t)); return; }
+    if (!laCauViet(t)) { racBo.push(t); return; }
     cuoi.vi = (cuoi.vi ? cuoi.vi + " " : "") + t;
   }
   khoi.forEach(function (b) {
@@ -292,6 +312,8 @@ function tachBai(khoi) {
     }
     cauRa.push(c);
   });
+  if (soGio) bao.push("Bỏ qua " + soGio + " dòng giờ nhắn tin (vd " + viDuGio + ").");
+  if (racBo.length) bao.push("Bỏ " + racBo.length + " chỗ chữ La-tinh không phải bính âm hay tiếng Việt (có thể gõ nhầm): " + racBo.slice(0, 3).map(function (x) { return x.length > 40 ? x.slice(0, 40) + "…" : x; }).join(" · ") + (racBo.length > 3 ? " …" : "") + ". Câu đó máy sẽ dịch.");
   return { cau: cauRa, tu: tu, bao: bao };
 }
 
