@@ -6,16 +6,17 @@ Trang chạy thật: https://hoctiengtrung.tuanfernel.com
 
 ## Cách app chạy
 - Người quản lý bấm nút + trên app, nhập mật khẩu quản lý, dán link (OneDrive, Google Drive, Google Doc, file .docx) hoặc chọn file Word, kèm ngày, tiêu đề, ghi chú. App tự đọc bài, điền chú âm Đài Loan, thu 4 giọng, cho xem lại chữ còn nghi rồi lưu lên máy chủ.
-- Học viên chỉ mở link lớp để nghe, không cần mật khẩu.
+- Ở chế độ quản lý, danh sách buổi học có nút ✏️ ở mỗi buổi: sửa ngày, tiêu đề, ghi chú; ẩn với học viên (bật lại lúc nào cũng được); nạp lại từ file gốc khi file vừa sửa chữ; xoá hẳn (có hỏi lại, xoá cả tiếng đọc đã thu). Bài mẫu có sẵn trong app cũng sửa, ẩn, xoá được.
+- Học viên chỉ mở link lớp để nghe, không cần mật khẩu, không thấy nút ✏️ và không thấy buổi đang ẩn.
 - App hiện từng câu: chữ Hán phồn thể, chú âm dọc bên phải mỗi chữ, bính âm dưới chữ, tiếng Việt dòng riêng. Có nút bật tắt chú âm và bính âm.
-- Bấm vào một câu để nghe câu đó, hoặc bấm nút phát để nghe liền cả bài.
+- Chạm (ngón tay hay chuột) vào chữ nào thì đọc từ chữ đó tới hết câu; chạm chỗ trống trong thẻ thì đọc cả câu. Đang nghe liền cả bài mà chạm thì nhảy tới chữ đó rồi đọc tiếp. Bấm nút phát để nghe liền cả bài.
 - Chữ đang đọc được tô vàng. Chọn giọng Đài Loan hoặc Bắc Kinh, nam hoặc nữ, 3 tốc độ.
 
 ## Thư mục
 - `app/`: trang web tĩnh (index.html, data/, audio/). Cloudflare Pages lấy đúng thư mục này.
 - `cong-cu/nap-buoi.py`: công cụ nạp một buổi mới, tạo dữ liệu và file giọng đọc.
-- `app/quan-ly.js`: các màn của nút + (mật khẩu, nạp bài, thu giọng Azure trên trình duyệt bằng vé ngắn hạn, xem lại, lưu). Chỉ tải khi bấm +.
-- `functions/api/[[duong]].js`: máy chủ nhỏ chạy trên Cloudflare Pages Functions: mật khẩu quản lý, tải file từ link, cấp vé giọng đọc, lưu bài và tiếng đọc.
+- `app/quan-ly.js`: các màn của nút + (mật khẩu, nạp bài, thu giọng Azure trên trình duyệt bằng vé ngắn hạn, xem lại, lưu) và của nút ✏️ (sửa, ẩn, nạp lại, xoá). Chỉ tải khi bấm + hay ✏️.
+- `functions/api/[[duong]].js`: máy chủ nhỏ chạy trên Cloudflare Pages Functions: mật khẩu quản lý, tải file từ link, cấp vé giọng đọc, lưu, sửa, xoá bài và tiếng đọc.
 - `cong-cu/thu-xu-ly.mjs`: bài kiểm tra bộ xử lý (`node cong-cu/thu-xu-ly.mjs`).
 - `app/xu-ly.js`: bộ xử lý bài của app (chạy được trong trình duyệt và bằng node). Đọc file Word, tách chữ Hán, bính âm, tiếng Việt; điền chú âm theo cách đọc chuẩn Đài Loan (thanh gốc như sách, 一 là ㄧ, 不 là ㄅㄨˋ); bính âm trong file giữ nguyên, thiếu thì suy từ chú âm.
 - `app/tu-dien/tw.txt`: bảng cách đọc Đài Loan, dựng bằng `cong-cu/dung-tu-dien.py`.

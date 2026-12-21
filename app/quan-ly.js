@@ -1,5 +1,5 @@
-/* Chế độ quản lý của app tập đọc: nút + (thêm buổi học).
-   Chỉ tải file này khi bấm +, học viên bình thường không tải.
+/* Chế độ quản lý của app tập đọc: nút + (thêm buổi học) và nút ✏️ (sửa, ẩn, xoá buổi học).
+   Chỉ tải file này khi bấm + hay ✏️, học viên bình thường không tải.
    Luồng: mật khẩu quản lý -> link hoặc file Word/PDF + ngày, tiêu đề, ghi chú -> máy nạp bài
           (tải file, tách chữ, điền chú âm Đài Loan, thu 4 giọng đọc) -> xem lại -> lưu lên máy chủ. */
 (function () {
@@ -55,7 +55,8 @@ function dong() {
 function bao(el, chu, tot) { el.style.display = "block"; el.className = "pp-bao" + (tot ? " tot" : ""); el.innerHTML = chu; }
 
 /* ---------- 1. mật khẩu ---------- */
-function manMatKhau(coMatKhau) {
+var sauVao = null;  // màn mở tiếp sau khi nhập đúng mật khẩu (thêm hay sửa buổi)
+function manMatKhau(coMatKhau, tieuDe) {
   if (!coMatKhau) {
     man("Đặt mật khẩu quản lý",
       '<div class="canh"><div class="to">🔑</div><h3>Lần đầu dùng: anh đặt mật khẩu quản lý</h3><p>Chỉ người có mật khẩu này mới thêm hoặc sửa bài. Học viên không cần mật khẩu.</p></div>' +
@@ -74,7 +75,7 @@ function manMatKhau(coMatKhau) {
     };
     return;
   }
-  man("Thêm buổi học",
+  man(tieuDe || "Thêm buổi học",
     '<div class="canh"><div class="to">🔒</div><h3>Chỉ người quản lý mới thêm hoặc sửa bài</h3><p>Học viên chỉ cần mở link lớp để nghe, không cần mật khẩu.</p></div>' +
     '<label for="q-mk">Mật khẩu quản lý</label><input id="q-mk" type="password" autocomplete="current-password">' +
     '<label class="chk"><input type="checkbox" id="q-nho" checked> Nhớ trên máy này, không hỏi lại</label>' +
@@ -90,13 +91,20 @@ function manMatKhau(coMatKhau) {
   $("#q-mk").onkeydown = function (e) { if (e.key === "Enter") vao(); };
   setTimeout(function () { var i = $("#q-mk"); if (i) i.focus(); }, 50);
 }
-function daVao(v, nho) { if (nho) { veTam = ""; datVe(v); } else { veTam = v; datVe(""); APP.veQuanLy(true); } manThem(); }
+function daVao(v, nho) {
+  if (nho) { veTam = ""; datVe(v); } else { veTam = v; datVe(""); APP.veQuanLy(true); }
+  var f = sauVao || manThem; sauVao = null; f();
+}
 
 /* ---------- 2. thêm buổi ---------- */
 var nhap = { tab: "link" };
 function homNay() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
 function manThem() {
-  man("Thêm buổi học",
+  var napLai = nhap.maCu ? APP.layBuoi(nhap.maCu) : null;
+  if (nhap.maCu && !napLai) nhap = { tab: nhap.tab };
+  man(napLai ? "Nạp lại buổi học" : "Thêm buổi học",
+    (napLai ? '<div class="dang-nap-lai">Nạp lại buổi <b>' + esc(APP.ngayVN(napLai.x.ngay)) + "</b>. Bài mới sẽ thay bài cũ khi anh bấm Lưu ở bước xem lại." +
+      (nhap.tab === "file" ? " Bài này nạp từ file trên máy, anh chọn lại file đã sửa." : "") + ' <button id="q-bo-nap-lai">Thôi, thêm buổi mới</button></div>' : "") +
     '<div class="tab" role="tablist"><button data-t="link">Dán link</button><button data-t="file">Chọn file Word, PDF</button></div>' +
     '<div id="q-o-link"><label for="q-link">Link bài học</label><input id="q-link" type="url" inputmode="url" placeholder="https://...">' +
     '<div class="nguon"><span>OneDrive</span><span>Google Drive</span><span>Google Doc</span><span>file .docx</span><span>file .pdf</span></div>' +
@@ -117,9 +125,10 @@ function manThem() {
   CS.querySelectorAll(".tab button").forEach(function (b) { b.onclick = function () { nhap.tab = b.dataset.t; veTab(); }; });
   veTab();
   $("#q-khoa").onclick = khoa;
+  if (napLai) $("#q-bo-nap-lai").onclick = function () { nhap = { tab: nhap.tab }; manThem(); };
   $("#q-nap").onclick = function () {
-    var f = { tab: nhap.tab, link: $("#q-link").value.trim(), file: $("#q-file").files[0], ngay: $("#q-ngay").value, tieude: $("#q-td").value.trim(), ghichu: $("#q-gc").value.trim() };
-    nhap = { tab: f.tab, link: f.link, ngay: f.ngay, tieude: f.tieude, ghichu: f.ghichu };
+    var f = { tab: nhap.tab, link: $("#q-link").value.trim(), file: $("#q-file").files[0], ngay: $("#q-ngay").value, tieude: $("#q-td").value.trim(), ghichu: $("#q-gc").value.trim(), maCu: nhap.maCu, an: nhap.an };
+    nhap = { tab: f.tab, link: f.link, ngay: f.ngay, tieude: f.tieude, ghichu: f.ghichu, maCu: f.maCu, an: f.an };
     if (f.tab === "link" && !/^https:\/\/\S+$/i.test(f.link)) return bao($("#q-bao"), "Anh dán link bắt đầu bằng https:// giúp em.");
     if (f.tab === "file" && !f.file) return bao($("#q-bao"), "Anh chọn file Word hoặc PDF giúp em.");
     if (f.tab === "file" && !/\.(docx|pdf)$/i.test(f.file.name)) return bao($("#q-bao"), "Em chỉ đọc được file .docx hoặc .pdf.");
@@ -275,7 +284,8 @@ function napBai(f) {
     // chưa có máy dịch: câu thiếu tiếng Việt để trống, không gắn nhãn
     kq.cau.concat(kq.tu).forEach(function (m) { if (m.vi_may) { delete m.vi_may; m.vi = m.vi || ""; } });
     ban = { ma: f.ngay.replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 6), ngay: f.ngay, tieude: f.tieude, ghichu: f.ghichu,
-            nguon: f.link || nguon.ten, cau: kq.cau, tu: kq.tu, muc: kq.muc, am: {}, _duyet: kq.duyet, _bao: kq.bao, _tieng: {} };
+            nguon: f.link || nguon.ten, cau: kq.cau, tu: kq.tu, muc: kq.muc, am: {}, _duyet: kq.duyet, _bao: kq.bao, _tieng: {},
+            _maCu: f.maCu || null, an: !!f.an };
     buoc("doc", "xong", kq.muc ? kq.cau.length + " mục" : kq.cau.length + " câu, " + kq.tu.length + " từ vựng");
     buoc("am", "xong", "theo sách Đài Loan, bính âm giữ đúng như anh viết" + (kq.duyet.length ? " · " + kq.duyet.length + " chữ cần xem lại" : ""));
     thanh(0.18);
@@ -383,12 +393,21 @@ function luu() {
   viec.then(function () {
     var luuBai = { ma: b.ma, ngay: b.ngay, tieude: b.tieude, ghichu: b.ghichu, nguon: b.nguon, cau: b.cau, tu: b.tu, am: b.am };
     if (b.muc) luuBai.muc = b.muc;
+    if (b.an) luuBai.an = true;
     return goi("bai", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(luuBai) }).then(function () { return luuBai; });
   }).then(function (luuBai) {
+    // nạp lại: bài mới đã lưu xong mới bỏ bài cũ (kèm tiếng đọc cũ)
+    if (!b._maCu || b._maCu === luuBai.ma) return { bai: luuBai };
+    return goi("bai/" + encodeURIComponent(b._maCu), { method: "DELETE" }).then(function () { APP.xoa(b._maCu); return { bai: luuBai }; },
+      function (e) { return { bai: luuBai, loiXoa: e.message }; });
+  }).then(function (kq) {
+    var luuBai = kq.bai, laNapLai = !!b._maCu;
     dangNap = false; ban = null; nhap = { tab: nhap.tab };
     APP.them(luuBai);
-    man("Đã lưu buổi học",
-      '<div class="canh"><div class="to">✅</div><h3>Đã lưu buổi ' + esc(APP.ngayVN(luuBai.ngay)) + "</h3><p>" + esc(luuBai.tieude || "") + '</p><p class="goi-y">Học viên mở link lớp là thấy bài mới.</p></div>' +
+    man(laNapLai ? "Đã nạp lại buổi học" : "Đã lưu buổi học",
+      '<div class="canh"><div class="to">✅</div><h3>' + (laNapLai ? "Đã nạp lại" : "Đã lưu") + " buổi " + esc(APP.ngayVN(luuBai.ngay)) + "</h3><p>" + esc(luuBai.tieude || "") + '</p><p class="goi-y">' +
+        (luuBai.an ? "Buổi này đang ẩn với học viên." : "Học viên mở link lớp là thấy bài mới.") + "</p></div>" +
+      (kq.loiXoa ? '<div class="pp-bao" style="display:block">Bài cũ chưa bỏ được (' + esc(kq.loiXoa) + "). Anh bấm ✏️ ở bài cũ rồi Xoá buổi này giúp em.</div>" : "") +
       '<div class="hai"><button class="nut-luu phu2" id="q-them">Thêm buổi khác</button><button class="nut-luu" id="q-xem">Xem bài</button></div>');
     $("#q-them").onclick = manThem; $("#q-xem").onclick = dong;
   }).catch(function (e) {
@@ -397,16 +416,87 @@ function luu() {
   });
 }
 
+/* ---------- 5, 6, 7. sửa, ẩn, xoá buổi học ---------- */
+function rutGon(s) { s = String(s || ""); return s.length > 90 ? s.slice(0, 87) + "..." : s; }
+function manSua(ma) {
+  var t = APP.layBuoi(ma);
+  if (!t) { dong(); return; }
+  var x = t.x, nguon = x.nguon || (t.bai && t.bai.nguon) || "";
+  man("Sửa buổi học",
+    '<label for="q-ngay">Ngày buổi học</label><input id="q-ngay" type="date">' +
+    '<label for="q-td">Tiêu đề buổi học</label><input id="q-td" type="text" placeholder="Ví dụ: Bài 2, luyện công buổi sáng">' +
+    '<label for="q-gc">Ghi chú</label><textarea id="q-gc" rows="2"></textarea>' +
+    '<label class="cong-tac"><span class="chu"><b>Ẩn với học viên</b><small>Học viên không thấy buổi này. Bật lại lúc nào cũng được.</small></span><input type="checkbox" id="q-an"><span class="nut-gat" aria-hidden="true"></span></label>' +
+    '<label>File gốc</label><div class="file-goc" id="q-nguon">' + esc(rutGon(nguon) || "Đang xem...") + "</div>" +
+    '<button class="nut-luu vien" id="q-nap-lai">Nạp lại từ file gốc</button><div class="goi-y">Dùng khi anh vừa sửa chữ trong file Word hay Google Doc.</div>' +
+    '<button class="nut-luu" id="q-luu-sua">Lưu thay đổi</button><div class="pp-bao" id="q-bao"></div>' +
+    '<button class="nut-xoa" id="q-xoa">Xoá buổi này</button>');
+  $("#q-ngay").value = x.ngay || ""; $("#q-td").value = x.tieude || ""; $("#q-gc").value = x.ghichu || ""; $("#q-an").checked = !!x.an;
+  // bài trên máy chủ chưa mở lần nào: lấy đường file gốc từ bài
+  if (!nguon && !t.goc) goi("bai/" + encodeURIComponent(ma)).then(function (r) { return r.json(); }).then(function (b) {
+    nguon = b.nguon || ""; var el = $("#q-nguon"); if (el) el.textContent = rutGon(nguon) || "Không ghi file gốc.";
+  }).catch(function () { var el = $("#q-nguon"); if (el) el.textContent = "Chưa xem được file gốc."; });
+  else if (!nguon) $("#q-nguon").textContent = "Không ghi file gốc.";
+  var doc = function () { return { ma: ma, ngay: $("#q-ngay").value, tieude: $("#q-td").value.trim(), ghichu: $("#q-gc").value.trim(), an: $("#q-an").checked }; };
+  $("#q-nap-lai").onclick = function () {
+    var v = doc(), laLink = /^https:\/\//i.test(nguon);
+    nhap = { tab: laLink ? "link" : "file", link: laLink ? nguon : "", ngay: v.ngay || x.ngay, tieude: v.tieude, ghichu: v.ghichu, maCu: ma, an: v.an };
+    manThem();
+  };
+  $("#q-luu-sua").onclick = function () {
+    var v = doc(), nut = this;
+    if (!v.ngay) return bao($("#q-bao"), "Anh chọn ngày buổi học giúp em.");
+    nut.disabled = true;
+    goi("sua", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(v) }).then(function () {
+      APP.capNhat(v); dong();
+    }).catch(function (e) {
+      nut.disabled = false;
+      if (e.st === 401) { sauVao = function () { manSua(ma); }; return manMatKhau(true, "Sửa buổi học"); }
+      bao($("#q-bao"), "Chưa lưu được: " + esc(e.message));
+    });
+  };
+  $("#q-xoa").onclick = function () { manXoa(ma); };
+}
+function manXoa(ma) {
+  var t = APP.layBuoi(ma); if (!t) { dong(); return; }
+  var x = t.x, ten = x.tieude || x.ghichu || "";
+  CS.innerHTML = '<div class="hoi-xoa"><div class="to">🗑️</div><h3 id="pp-td">Xoá buổi ' + esc(APP.ngayVN(x.ngay)) + "?</h3>" +
+    "<p>" + (ten ? "\"" + esc(ten) + "\" s" : "Buổi này s") + "ẽ mất khỏi danh sách của cả lớp, kèm giọng đọc đã thu.</p>" +
+    '<div class="meo">Nếu chỉ muốn tạm cất đi, anh dùng <b>Ẩn với học viên</b> thì giữ được bài.</div>' +
+    '<div class="hai"><button class="nut-luu phu2" id="q-khong">Không xoá</button><button class="nut-luu do" id="q-xoa-han">Xoá hẳn</button></div>' +
+    '<div class="pp-bao" id="q-bao"></div></div>';
+  P.classList.add("hien"); CS.scrollTop = 0;
+  $("#q-khong").onclick = function () { manSua(ma); };
+  $("#q-xoa-han").onclick = function () {
+    var nut = this; nut.disabled = true; $("#q-khong").disabled = true;
+    goi("bai/" + encodeURIComponent(ma), { method: "DELETE" }).then(function () {
+      APP.xoa(ma); dong();
+    }).catch(function (e) {
+      nut.disabled = false; $("#q-khong").disabled = false;
+      if (e.st === 401) { sauVao = function () { manXoa(ma); }; return manMatKhau(true, "Xoá buổi học"); }
+      bao($("#q-bao"), "Chưa xoá được: " + esc(e.message));
+    });
+  };
+}
+
 /* ---------- mở ---------- */
+function kiemRoiMo(f, tieuDe) {
+  man(tieuDe, '<div class="nho">Đang kiểm tra...</div><div class="pp-bao" id="q-bao"></div>');
+  goi("trang-thai").then(function (r) { return r.json(); }).then(function (d) {
+    if (d.quanLy) f(); else { if (layVe()) datVe(""); veTam = ""; sauVao = f; manMatKhau(d.coMatKhau, tieuDe); }
+  }).catch(function (e) { bao($("#q-bao"), esc(e.message)); });
+}
 function mo() {
   if (dangNap) { P.classList.add("hien"); return; }
   if (ban) { manXem(); return; }
-  man("Thêm buổi học", '<div class="nho">Đang kiểm tra...</div><div class="pp-bao" id="q-bao"></div>');
-  goi("trang-thai").then(function (r) { return r.json(); }).then(function (d) {
-    if (d.quanLy) manThem(); else { if (layVe()) datVe(""); veTam = ""; manMatKhau(d.coMatKhau); }
-  }).catch(function (e) { bao($("#q-bao"), esc(e.message)); });
+  if (nhap.maCu) nhap = { tab: "link" };  // nút + là thêm buổi mới, bỏ việc nạp lại đang dở
+  kiemRoiMo(manThem, "Thêm buổi học");
+}
+function sua(ma) {
+  if (dangNap) { P.classList.add("hien"); return; }
+  kiemRoiMo(function () { manSua(ma); }, "Sửa buổi học");
 }
 P.addEventListener("click", function (e) { if (e.target === P) dong(); });
 function khoa() { veTam = ""; datVe(""); P.classList.remove("hien"); }
-window.TAPDOC_QL = { mo: mo, dong: dong, khoa: khoa, ve: ve, dangNap: function () { return dangNap; } };
+window.TAPDOC_QL = { mo: mo, sua: sua, dong: dong, khoa: khoa, ve: ve, dangNap: function () { return dangNap; } };
 })();
