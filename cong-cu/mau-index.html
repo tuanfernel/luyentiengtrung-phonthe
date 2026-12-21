@@ -467,6 +467,8 @@ function veBai(){
   if(!b){el.innerHTML='<div class="trong">Chưa có buổi học. Bấm nút + ở góc trên để gắn link bài.</div>';return}
   if(phan==="cau"){
     el.innerHTML=b.muc?veMuc(b):b.cau.map(function(c,i){return veCau(c,i,"",'<span class="so">'+(i+1)+'</span>')}).join("");
+  }else if(!b.tu.length){
+    el.innerHTML='<div class="trong">Bài này chưa có từ vựng. Bài dán chữ hay file không có bảng từ vựng thì mục này để trống. Bấm <b>Bài đọc</b> để quay lại bài.</div>';
   }else{
     el.innerHTML='<div class="tu-luoi">'+b.tu.map(function(w,i){return '<div class="the-cau'+(w.chu.filter(function(p){return p[1]}).length>2?" dai":"")+'" data-k="'+i+'"><div class="zh">'+ruby(w.chu)+'</div><div class="vi'+(/chưa ghi/.test(w.vi)?" thieu":"")+'">'+viH(w)+'</div></div>'}).join("")+'</div>';
   }
