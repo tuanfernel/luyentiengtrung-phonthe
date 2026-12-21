@@ -1,12 +1,13 @@
 // Máy chủ nhỏ của app tập đọc (Cloudflare Pages Functions), mọi đường /api/...
 // Cần: kho KV gắn tên KHO; khoá giọng đọc Azure ở biến bí mật AZURE_SPEECH_KEY và AZURE_SPEECH_REGION.
-// Học viên chỉ ĐỌC (danh sách buổi, bài, tiếng). Thêm, lưu bài và lấy vé giọng đọc cần mật khẩu quản lý.
+// Học viên chỉ ĐỌC (danh sách buổi, bài, tiếng). Thêm, sửa, ẩn, xoá bài và lấy vé giọng đọc cần mật khẩu quản lý.
 //
 // Trong kho KV:
 //   cai:mk     mật khẩu quản lý đã băm (PBKDF2, có muối), anh tự đặt lần đầu
 //   cai:khoa   khoá ký vé đăng nhập (ngẫu nhiên, tạo lần đầu)
 //   sai:<ip>   số lần nhập sai, tự xoá sau 15 phút
-//   ds         danh sách buổi học
+//   ds         danh sách buổi học. Bài mẫu có sẵn trong app (b1, b2...) không nằm trong kho:
+//              sửa thì ghi đè thông tin ở đây, xoá thì để dấu {ma, xoa:true}
 //   bai:<ma>   một buổi học (JSON)
 //   am:<ten>   một file tiếng đọc (mp3)
 
@@ -145,7 +146,8 @@ export async function onRequest({ request: req, env, params }) {
     if (viec === "dang-nhap" && M === "POST") return dangNhap(req, env);
     if (viec === "ds" && M === "GET") {
       const ql = await laQuanLy(req, env);
-      return json((await docDs(env)).filter(x => ql || !x.an));
+      // học viên: buổi ẩn hay đã xoá chỉ trả mã kèm bo:true, để app bỏ luôn cả bài mẫu có sẵn
+      return json((await docDs(env)).map(x => ql || !(x.an || x.xoa) ? x : { ma: x.ma, bo: true }));
     }
     if (viec === "bai" && M === "GET" && TEN.test(duong[1] || "")) {
       const s = await env.KHO.get("bai:" + duong[1]);
@@ -186,6 +188,36 @@ export async function onRequest({ request: req, env, params }) {
       ds.sort((x, y) => x.ngay < y.ngay ? -1 : x.ngay > y.ngay ? 1 : 0);
       await env.KHO.put("ds", JSON.stringify(ds));
       return json({ ok: true, ma: b.ma });
+    }
+    if (viec === "sua" && M === "POST") {
+      // sửa ngày, tiêu đề, ghi chú, ẩn với học viên. Bài trong kho thì sửa cả trong bài.
+      const b = await req.json().catch(() => null);
+      if (!b || !TEN.test(b.ma || "") || !/^\d{4}-\d{2}-\d{2}$/.test(b.ngay || "")) return loi("Thông tin buổi học chưa đủ.");
+      const tt = { ngay: b.ngay, tieude: String(b.tieude || "").slice(0, 200), ghichu: String(b.ghichu || "").slice(0, 1000), an: !!b.an };
+      const s = await env.KHO.get("bai:" + b.ma);
+      if (s) await env.KHO.put("bai:" + b.ma, JSON.stringify(Object.assign(JSON.parse(s), tt)));
+      const ds = await docDs(env), cu = ds.find(x => x.ma === b.ma);
+      if (cu && cu.xoa) return loi("Buổi này đã xoá rồi.", 404);
+      const moi = ds.filter(x => x.ma !== b.ma);
+      moi.push(Object.assign({ ma: b.ma }, s ? {} : { goc: true }, tt));
+      moi.sort((x, y) => x.ngay < y.ngay ? -1 : x.ngay > y.ngay ? 1 : 0);
+      await env.KHO.put("ds", JSON.stringify(moi));
+      return json({ ok: true });
+    }
+    if (viec === "bai" && M === "DELETE" && TEN.test(duong[1] || "")) {
+      // xoá hẳn: bài, mọi file tiếng của bài, dòng trong danh sách. Bài mẫu có sẵn thì để dấu đã xoá.
+      const ma = duong[1], coTrongKho = !!(await env.KHO.get("bai:" + ma));
+      let cursor;
+      do {
+        const r = await env.KHO.list({ prefix: "am:" + ma + "-", cursor });
+        await Promise.all(r.keys.map(k => env.KHO.delete(k.name)));
+        cursor = r.list_complete ? null : r.cursor;
+      } while (cursor);
+      if (coTrongKho) await env.KHO.delete("bai:" + ma);
+      const ds = (await docDs(env)).filter(x => x.ma !== ma);
+      if (!coTrongKho) ds.push({ ma, xoa: true });
+      await env.KHO.put("ds", JSON.stringify(ds));
+      return json({ ok: true });
     }
     return loi("Không có việc này.", 404);
   } catch (e) {

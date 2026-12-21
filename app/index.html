@@ -144,6 +144,35 @@ body.an-py .o{margin-bottom:4px}
 #thanh-ql .hang{padding:4px 12px;justify-content:center}
 #thanh-ql button{border:0;background:transparent;color:var(--son);font-weight:600;text-decoration:underline;padding:4px}
 .buoi .td{font-weight:600}
+.hb{position:relative}
+.hb.ql .buoi{padding-right:64px}
+.hb .sua{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:48px;height:48px;border:0;border-radius:10px;background:transparent;font-size:22px}
+.hb .sua:hover{background:var(--giay)}
+.hb.an-di .ngay,.hb.an-di .td,.hb.an-di .gc{opacity:.5}
+.nhan-an{font-size:12px;color:#6b7280;background:#eef0f3;border-radius:6px;padding:1px 7px;margin-left:8px;font-weight:400}
+.them-buoi{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--vien);background:#fff;color:var(--son);font-weight:700;padding:14px 16px;font-size:15.5px}
+.o,.dc{cursor:pointer}
+#popup .cong-tac{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px;border:1px solid var(--vien);border-radius:12px;background:var(--giay);font-weight:400;cursor:pointer;position:relative}
+#popup .cong-tac span.chu{flex:1}
+#popup .cong-tac b{display:block;font-size:15.5px}
+#popup .cong-tac small{display:block;color:var(--mo);font-size:13.5px}
+#popup .cong-tac input{position:absolute;opacity:0;width:1px;height:1px}
+#popup .cong-tac .nut-gat{flex:none;width:52px;height:30px;border-radius:15px;background:#d6d3ce;position:relative;transition:background .15s}
+#popup .cong-tac .nut-gat:after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+#popup .cong-tac input:checked+.nut-gat{background:var(--ngoc)}
+#popup .cong-tac input:checked+.nut-gat:after{left:25px}
+#popup .cong-tac input:focus-visible+.nut-gat{outline:2px solid var(--son);outline-offset:2px}
+#popup .file-goc{margin-top:4px;padding:8px 10px;border-radius:10px;background:var(--giay);color:var(--mo);font-size:13.5px;word-break:break-all}
+.nut-luu.vien{background:#fff;color:var(--muc);border:1px solid var(--vien)}
+.nut-xoa{display:block;margin:14px auto 2px;border:0;background:transparent;color:#b91c1c;font-weight:700;font-size:15.5px;padding:10px 16px}
+#popup .hoi-xoa{text-align:center;padding:20px 16px 16px}
+#popup .hoi-xoa .to{font-size:44px;line-height:1}
+#popup .hoi-xoa h3{margin:8px 0 6px;font-size:19px}
+#popup .hoi-xoa p{margin:0;color:#3d4350}
+#popup .hoi-xoa .meo{margin-top:12px;padding:10px 12px;border-radius:10px;background:#fef3c7;color:#78350f;font-size:14px;text-align:left}
+.nut-luu.do{background:#b91c1c}
+.dang-nap-lai{margin-bottom:8px;padding:10px 12px;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-size:14px}
+.dang-nap-lai button{border:0;background:transparent;color:var(--son);font-weight:600;text-decoration:underline;padding:0 2px}
 @media (max-width:520px){
   .o .hz,.dc{font-size:25px}
   .o .py{font-size:15px}
@@ -185,7 +214,7 @@ body.an-py .o{margin-bottom:4px}
   <span id="p-gio">Câu 1 / 1</span>
 </div></div>
 <div id="popup" role="dialog" aria-modal="true" aria-labelledby="pp-td"><div class="cs"></div></div>
-<script>window.TAPDOC_DS=[{"ma": "b1", "ngay": "2026-12-18", "ghichu": "Bài mẫu (anh sửa ghi chú sau)", "nguon": "https://docs.google.com/document/d/1L1Lf7-GEGbHVvJFq6ypn-g4wBk3z9kJxP4vdIE6ioJE/edit"}, {"ma": "b2", "ngay": "2026-12-21", "ghichu": "Bài mẫu bản 2 (file OneDrive, chờ anh duyệt)", "nguon": "https://1drv.ms/w/c/21979389be71e5ac/IQB37A912sDVRKiKf-H1Dm65AWJp9BRTMPiU98X3EI0QkW8"}];window.TAPDOC_GIONG=[{"ma": "zh-TW-HsiaoChenNeural", "ten": "Hiểu Trân (nữ)", "vung": "Đài Loan"}, {"ma": "zh-TW-YunJheNeural", "ten": "Vân Triết (nam)", "vung": "Đài Loan"}, {"ma": "zh-CN-XiaoxiaoNeural", "ten": "Hiểu Hiểu (nữ)", "vung": "Bắc Kinh"}, {"ma": "zh-CN-YunjianNeural", "ten": "Vân Kiện (nam)", "vung": "Bắc Kinh"}];window.TAPDOC_PB="3fd3f490ea5d";</script>
+<script>window.TAPDOC_DS=[{"ma": "b1", "ngay": "2026-12-18", "ghichu": "Bài mẫu (anh sửa ghi chú sau)", "nguon": "https://docs.google.com/document/d/1L1Lf7-GEGbHVvJFq6ypn-g4wBk3z9kJxP4vdIE6ioJE/edit"}, {"ma": "b2", "ngay": "2026-12-21", "ghichu": "Bài mẫu bản 2 (file OneDrive, chờ anh duyệt)", "nguon": "https://1drv.ms/w/c/21979389be71e5ac/IQB37A912sDVRKiKf-H1Dm65AWJp9BRTMPiU98X3EI0QkW8"}];window.TAPDOC_GIONG=[{"ma": "zh-TW-HsiaoChenNeural", "ten": "Hiểu Trân (nữ)", "vung": "Đài Loan"}, {"ma": "zh-TW-YunJheNeural", "ten": "Vân Triết (nam)", "vung": "Đài Loan"}, {"ma": "zh-CN-XiaoxiaoNeural", "ten": "Hiểu Hiểu (nữ)", "vung": "Bắc Kinh"}, {"ma": "zh-CN-YunjianNeural", "ten": "Vân Kiện (nam)", "vung": "Bắc Kinh"}];window.TAPDOC_PB="b2a9f490ea5d";</script>
 <script src="data/b1.js?v=67cd63a11f"></script>
 <audio id="au-b1-zh-TW-HsiaoChenNeural-cau" src="audio/b1-zh-TW-HsiaoChenNeural-cau.mp3?v=e3ee2e8aa0" preload="none"></audio>
 <audio id="au-b1-zh-TW-HsiaoChenNeural-tu" src="audio/b1-zh-TW-HsiaoChenNeural-tu.mp3?v=a16c63f99d" preload="none"></audio>
@@ -230,9 +259,13 @@ function veDau(){
   var b=B(),x=DS.filter(function(d){return d.ma===buoi})[0]||b;
   $("#bh-ngay").textContent=x?"Buổi "+ngayVN(x.ngay):"Chưa có buổi học";
   $("#bh-gc").textContent=dangTai?"Đang tải bài...":x?(tenBuoi(x)||"Chạm để chọn buổi khác"):"Bấm + để thêm buổi";
-  var h=DS.slice().reverse().map(function(x){return '<button class="buoi'+(x.ma===buoi?" chon":"")+'" data-ma="'+esc(x.ma)+'"><div class="ngay">Buổi '+esc(ngayVN(x.ngay))+(x.an?'<span class="cho">đang ẩn</span>':'')+'</div>'+(x.tieude?'<div class="td">'+esc(x.tieude)+'</div>':'')+'<div class="gc">'+esc(x.ghichu||"")+'</div></button>'}).join("");
-  $("#ds-trong").innerHTML=h||'<div class="buoi"><div class="gc">Chưa có buổi học nào.</div></div>';
+  var ql=laQL();
+  var h=DS.slice().reverse().map(function(x){return '<div class="hb'+(ql?" ql":"")+(x.an?" an-di":"")+'"><button class="buoi'+(x.ma===buoi?" chon":"")+'" data-ma="'+esc(x.ma)+'"><div class="ngay">Buổi '+esc(ngayVN(x.ngay))+(x.an?'<span class="nhan-an">Đang ẩn</span>':'')+'</div>'+(x.tieude?'<div class="td">'+esc(x.tieude)+'</div>':'')+'<div class="gc">'+esc(x.ghichu||"")+'</div></button>'+
+    (ql?'<button class="sua" data-sua="'+esc(x.ma)+'" aria-label="Sửa buổi '+esc(ngayVN(x.ngay))+'" title="Sửa, ẩn hoặc xoá buổi này">✏️</button>':'')+'</div>'}).join("");
+  $("#ds-trong").innerHTML=(h||'<div class="buoi"><div class="gc">Chưa có buổi học nào.</div></div>')+(ql?'<button class="them-buoi" id="ds-them">+ Thêm buổi học</button>':'');
   $$("#ds-trong [data-ma]").forEach(function(el){el.onclick=function(){$("#ds-buoi").classList.remove("hien");chonBuoi(el.dataset.ma,true)}});
+  $$("#ds-trong [data-sua]").forEach(function(el){el.onclick=function(){var ma=el.dataset.sua;moQL(function(){TAPDOC_QL.sua(ma)})}});
+  if(ql)$("#ds-them").onclick=function(){$("#ds-buoi").classList.remove("hien");moQL(function(){TAPDOC_QL.mo()})};
 }
 // bài nạp qua nút + nằm trên máy chủ: chỉ tải khi chọn tới
 function chonBuoi(ma,nho){
@@ -299,7 +332,11 @@ function veBai(){
   }else{
     el.innerHTML='<div class="tu-luoi">'+b.tu.map(function(w,i){return '<div class="the-cau'+(w.chu.filter(function(p){return p[1]}).length>2?" dai":"")+'" data-k="'+i+'"><div class="zh">'+ruby(w.chu)+'</div><div class="vi'+(/chưa ghi/.test(w.vi)?" thieu":"")+'">'+viH(w)+'</div></div>'}).join("")+'</div>';
   }
-  $$("[data-k]",el).forEach(function(c){c.onclick=function(){phatTu(+c.dataset.k,false)}});
+  // chạm (ngón tay hay chuột) vào chữ nào thì đọc từ chữ đó rồi đọc liền tới hết bài (anh Tuấn dặn 21/12/2026);
+  // chạm chỗ trống trong thẻ thì đọc riêng câu đó, để còn nghe lại một câu khi cần
+  $$("[data-k]",el).forEach(function(c){c.onclick=function(e){
+    var o=e.target.closest&&e.target.closest("[data-i]"),ci=o&&c.contains(o)?+o.dataset.i:null;
+    phatTu(+c.dataset.k,ci!=null||(dangPhat&&dungO==null),ci)}});
   daDanh=[-2,-2];
 }
 function veHet(){veDau();veCai();veBai();veBaoGiong();veNut();scrollTo(0,0)}
@@ -311,15 +348,18 @@ function amThanh(){
   if(!el){el=new Audio(b.am[g][phan].file);el.id=id;document.body.appendChild(el)}
   return el;
 }
-function phatTu(k,lienTuc){
+function phatTu(k,lienTuc,ci){
   tam=null;
   var d=doan(); if(!d[k]){danhDau(k,-1);idx=k;capNhatGio();return}
+  // thời điểm của chữ được chạm (dấu câu chưa có thời điểm thì lấy chữ kế sau)
+  var batDau=d[k].s||0,cj=-1;
+  if(ci!=null&&d[k].t){for(var j=ci;j<d[k].t.length;j++)if(d[k].t[j]!=null){batDau=d[k].t[j];cj=j;break}}
   dung(); idx=k; au=amThanh(); if(!au)return;
   au.playbackRate=toc; au.preservesPitch=true; au.webkitPreservesPitch=true;
   dungO=lienTuc?null:d[k].e; // chạm một câu: đọc câu đó rồi dừng; nút phát: đọc liền tới hết
-  var chay=function(){try{au.currentTime=d[k].s||0}catch(e){}au.playbackRate=toc;var p=au.play();if(p&&p.catch)p.catch(function(){dangPhat=false;veNut()})};
+  var chay=function(){try{au.currentTime=batDau}catch(e){}au.playbackRate=toc;var p=au.play();if(p&&p.catch)p.catch(function(){dangPhat=false;veNut()})};
   if(au.readyState>=1)chay();else{au.addEventListener("loadedmetadata",chay,{once:true});au.load()}
-  dangPhat=true;veNut();danhDau(k,-1);capNhatGio();requestAnimationFrame(vong);
+  dangPhat=true;veNut();danhDau(k,cj);capNhatGio();requestAnimationFrame(vong);
   au.onended=function(){dangPhat=false;veNut();danhDau(-1,-1)};
 }
 function dung(){if(au)au.pause();dangPhat=false;veNut()}
@@ -366,7 +406,8 @@ $("#p-sau").onclick=function(){var b=B(),n=b?(phan==="cau"?b.cau.length:b.tu.len
 // vé quản lý: nhớ trên máy (localStorage) hoặc chỉ trong lúc mở trang
 var veTamQL="";
 function veQL(){if(veTamQL)return veTamQL;try{return localStorage.getItem("tapdoc.ve")||""}catch(e){return ""}}
-function veQuanLy(bat){$("#thanh-ql").hidden=!(bat===true||veQL())}
+function veQuanLy(bat){$("#thanh-ql").hidden=!(bat===true||veQL());veDau()}
+function laQL(){return !$("#thanh-ql").hidden}
 $("#ql-khoa").onclick=function(){
   if(window.TAPDOC_QL)TAPDOC_QL.khoa();
   else{try{localStorage.setItem("tapdoc.ve","")}catch(e){}}
@@ -374,7 +415,8 @@ $("#ql-khoa").onclick=function(){
 };
 function hopDS(xa){
   var m={};DS.forEach(function(x){m[x.ma]=x});
-  xa.forEach(function(x){if(x&&x.ma)m[x.ma]=x});
+  // máy chủ ghi đè thông tin (kể cả bài mẫu có sẵn); xoa/bo là buổi đã xoá hoặc đang ẩn với học viên
+  xa.forEach(function(x){if(!x||!x.ma)return;if(x.xoa||x.bo)delete m[x.ma];else m[x.ma]=Object.assign({},m[x.ma],x)});
   DS=Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return a.ngay<b.ngay?-1:a.ngay>b.ngay?1:0});
 }
 var DS_GOC=DS.slice();
@@ -392,17 +434,32 @@ window.TAPDOC_APP={
   ngayVN:ngayVN, phienBan:window.TAPDOC_PB||"1",
   // quan-ly.js báo: bat=true là vào quản lý chỉ cho lần mở trang này; không truyền là đọc lại vé trên máy
   veQuanLy:function(bat){veTamQL=(window.TAPDOC_QL&&TAPDOC_QL.ve)?TAPDOC_QL.ve():"";veQuanLy(bat);taiDS()},
-  them:function(b){DATA[b.ma]=b;hopDS([{ma:b.ma,ngay:b.ngay,tieude:b.tieude,ghichu:b.ghichu,an:b.an}]);chonBuoi(b.ma,true)}
+  them:function(b){DATA[b.ma]=b;hopDS([{ma:b.ma,ngay:b.ngay,tieude:b.tieude,ghichu:b.ghichu,an:!!b.an}]);chonBuoi(b.ma,true)},
+  // cho màn sửa buổi: thông tin trong danh sách, có phải bài mẫu có sẵn không, bài đã tải (nếu có)
+  layBuoi:function(ma){var x=DS.filter(function(d){return d.ma===ma})[0];return x?{x:x,goc:DS_GOC.some(function(d){return d.ma===ma}),bai:DATA[ma]||null}:null},
+  capNhat:function(t){
+    hopDS([t]);var b=DATA[t.ma];
+    if(b){b.ngay=t.ngay;b.tieude=t.tieude;b.ghichu=t.ghichu;b.an=t.an}
+    veDau();
+  },
+  xoa:function(ma){
+    hopDS([{ma:ma,xoa:true}]);
+    if(!DS_GOC.some(function(d){return d.ma===ma}))delete DATA[ma];
+    if(buoiNho===ma){buoiNho=null;ghi("buoi",null)}
+    if(buoi===ma)chonBuoi(DS.length?DS[DS.length-1].ma:null);else veDau();
+  }
 };
+// phần quản lý (quan-ly.js) chỉ tải khi bấm + hay ✏️
 var dangMoQL=false;
-$("#nut-them").onclick=function(){
-  if(window.TAPDOC_QL){TAPDOC_QL.mo();return}
+function moQL(f){
+  if(window.TAPDOC_QL){f();return}
   if(dangMoQL)return;dangMoQL=true;
   var s=document.createElement("script");s.src="quan-ly.js?v="+(window.TAPDOC_PB||"1");
-  s.onload=function(){dangMoQL=false;TAPDOC_QL.mo()};
-  s.onerror=function(){dangMoQL=false;alert("Không tải được phần quản lý. Anh kiểm tra mạng rồi bấm + lại.")};
+  s.onload=function(){dangMoQL=false;f()};
+  s.onerror=function(){dangMoQL=false;alert("Không tải được phần quản lý. Anh kiểm tra mạng rồi bấm lại.")};
   document.head.appendChild(s);
-};
+}
+$("#nut-them").onclick=function(){moQL(function(){TAPDOC_QL.mo()})};
 addEventListener("keydown",function(e){if(e.key==="Escape"){if(window.TAPDOC_QL)TAPDOC_QL.dong();$("#ds-buoi").classList.remove("hien")}});
 
 veQuanLy();
