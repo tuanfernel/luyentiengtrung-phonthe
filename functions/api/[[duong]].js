@@ -219,6 +219,47 @@ async function goiAiDich(env, ds, nhiet = 0) {
   return { vi: o.vi.map(x => String(x == null ? "" : x).trim().slice(0, 2000)) };
 }
 
+/* ----- máy chọn từ vựng: bài chưa có từ vựng thì AI chọn từ đáng học kèm nghĩa; bính âm, chú âm do app lấy từ câu ----- */
+const TU_TOI_DA = 20, TU_BAI_DAI = 6000;
+const LOI_DAN_TU = `You pick vocabulary for Vietnamese adults learning Traditional Chinese. The texts come from Falun Dafa study and cultivation materials.
+Input: a JSON object {"so":N,"bai":"the lesson text, one sentence per line"}.
+Output ONLY one JSON object {"tu":[{"zh":"","vi":""}]} with about N words, most useful first.
+Rules:
+- zh: a word or fixed phrase of 2 to 4 Chinese characters (at most 6) copied EXACTLY as it appears in the text (same Traditional characters). Never invent a word that is not in the text.
+- Pick words worth learning: cultivation terms, useful verbs, nouns, set phrases. Skip very basic words (我們, 你們, 他們, 這個, 那個, 什麼, 沒有, 可以, 因為, 所以, 但是, 已經, 現在, 今天, 很多, 一個) and skip people's names.
+- No duplicates.
+- vi: a short Vietnamese meaning (a few words) as used in this text. Never put any Chinese character in vi.
+- Use the usual Vietnamese terms: 修煉 tu luyện, 煉功 luyện công, 學法 học Pháp, 大法 Đại Pháp, 法輪 Pháp Luân, 師父 Sư phụ, 同修 đồng tu, 心性 tâm tính, 執著 chấp trước, 業力 nghiệp lực, 德 đức, 消業 tiêu nghiệp, 真善忍 Chân-Thiện-Nhẫn, 常人 người thường, 眾生 chúng sinh, 魔難 ma nạn, 正念 chính niệm, 發正念 phát chính niệm, 提高 đề cao, 私心 tư tâm, 向內找 hướng nội tìm, 體悟 thể ngộ, 悟 ngộ.
+- The output must be valid JSON: write any double quote inside a string as \\".`;
+const TU_HAN = /^[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]{2,6}$/;
+async function tuVung(req, env) {
+  if (!env.AI) return loi("Máy chủ chưa bật AI nên chưa chọn được từ vựng.", 503);
+  const d = await req.json().catch(() => ({}));
+  const bai = (Array.isArray(d.cau) ? d.cau : []).map(x => String(x == null ? "" : x).trim()).filter(Boolean).join("\n");
+  if (!bai) return loi("Không có bài để chọn từ.");
+  if (bai.length > TU_BAI_DAI) return loi("Bài quá dài cho một lần chọn từ.", 413);
+  const so = Math.max(1, Math.min(TU_TOI_DA, Math.round(+d.so) || 10));
+  let r;
+  try {
+    r = await env.AI.run(MO_HINH_AI, { messages: [{ role: "system", content: LOI_DAN_TU }, { role: "user", content: JSON.stringify({ so, bai }) }], max_tokens: 2000, temperature: 0 });
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    if (/neuron|quota|limit|429|4006|exceeded/i.test(m)) return loi("Hôm nay đã dùng hết lượt AI miễn phí nên chưa chọn được từ vựng.", 429);
+    return loi("AI đang bận hoặc lỗi (" + m.slice(0, 160) + ").", 502);
+  }
+  const o = docJsonAi(r);
+  if (!o || !Array.isArray(o.tu)) return loi("AI trả về kết quả không đọc được.", 502);
+  // chỉ giữ từ có thật trong bài, nghĩa không lẫn chữ Hán, không lặp
+  const da = new Set(), tu = [];
+  for (const x of o.tu) {
+    if (tu.length >= so) break;
+    const zh = String((x && x.zh) || "").trim(), vi = String((x && x.vi) || "").trim().slice(0, 200);
+    if (!TU_HAN.test(zh) || !bai.includes(zh) || !vi || HAN_DICH.test(vi) || da.has(zh)) continue;
+    da.add(zh); tu.push({ zh, vi });
+  }
+  return json({ tu });
+}
+
 const TEN = /^[a-z0-9][a-z0-9-]{0,80}$/i;
 async function docDs(env) { return JSON.parse(await env.KHO.get("ds") || "[]"); }
 
@@ -255,6 +296,7 @@ export async function onRequest({ request: req, env, params }) {
     }
     if (viec === "ai-xep" && M === "POST") return aiXep(req, env);
     if (viec === "dich" && M === "POST") return dich(req, env);
+    if (viec === "tu-vung" && M === "POST") return tuVung(req, env);
     if (viec === "ve-giong" && M === "GET") {
       if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) return loi("Máy chủ chưa có khoá giọng đọc.", 503);
       const r = await fetch(`https://${env.AZURE_SPEECH_REGION}.api.cognitive.microsoft.com/sts/v1.0/issueToken`, { method: "POST", headers: { "Ocp-Apim-Subscription-Key": env.AZURE_SPEECH_KEY, "content-length": "0" } });

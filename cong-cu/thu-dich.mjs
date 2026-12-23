@@ -63,6 +63,45 @@ dung("quá 40 câu một lần thì từ chối", r.st === 413, r);
 r = await goi("dich", { zh: [] }, { KHO, AI: ai("ok") }, ve);
 dung("không có câu thì báo lỗi", r.st === 400, r);
 
+// ----- máy chọn từ vựng /api/tu-vung (bài chưa có từ vựng) -----
+const BAI = ["張怡君是我的同修", "張怡君最近發正念很多。", "我家人都修煉大法", "你來瞭解法輪功真相了嗎？"];
+let traTu = null;  // AI giả trả gì
+const aiTu = kieu => ({
+  run: async (m, o) => {
+    goiAi.push(JSON.parse(o.messages[1].content));
+    if (kieu === "het") throw new Error("4006: you have used up your daily free allocation of 10,000 neurons");
+    if (kieu === "hong") return { response: "xin lỗi, tôi không biết" };
+    return { response: { tu: traTu } };
+  },
+});
+r = await goi("tu-vung", { cau: BAI, so: 5 }, { KHO, AI: aiTu("ok") });
+dung("chọn từ: chưa đăng nhập thì không cho", r.st === 401, r);
+r = await goi("tu-vung", { cau: BAI, so: 5 }, env, ve);
+dung("chọn từ: máy chủ chưa gắn AI thì báo 503", r.st === 503, r);
+traTu = [
+  { zh: "同修", vi: "đồng tu" },
+  { zh: "發正念", vi: "phát chính niệm" },
+  { zh: "同修", vi: "đồng tu (lặp)" },          // lặp: bỏ
+  { zh: "學法", vi: "học Pháp" },               // không có trong bài: bỏ
+  { zh: "修煉", vi: "tu 煉" },                  // nghĩa còn chữ Hán: bỏ
+  { zh: "我", vi: "tôi" },                      // 1 chữ: bỏ
+  { zh: "法輪功", vi: "Pháp Luân Công" },
+  { zh: "真相", vi: "  sự thật  " },
+  { zh: "瞭解", vi: "tìm hiểu" },
+];
+goiAi = []; r = await goi("tu-vung", { cau: BAI, so: 4 }, { KHO, AI: aiTu("ok") }, ve);
+dung("chọn từ: chỉ giữ từ có thật trong bài, 2 chữ trở lên, nghĩa không lẫn chữ Hán, không lặp, đủ số xin",
+  r.st === 200 && r.d.tu.map(x => x.zh + "=" + x.vi).join("|") === "同修=đồng tu|發正念=phát chính niệm|法輪功=Pháp Luân Công|真相=sự thật", r);
+dung("chọn từ: gửi AI đúng số từ cần và chữ của bài", goiAi.length === 1 && goiAi[0].so === 4 && /同修/.test(goiAi[0].bai), goiAi);
+r = await goi("tu-vung", { cau: BAI, so: 99 }, { KHO, AI: aiTu("ok") }, ve);
+dung("chọn từ: xin quá 20 từ thì chỉ hỏi 20", goiAi.length === 2 && goiAi[1].so === 20, goiAi);
+r = await goi("tu-vung", { cau: BAI, so: 5 }, { KHO, AI: aiTu("het") }, ve);
+dung("chọn từ: hết lượt AI thì báo 429", r.st === 429, r);
+r = await goi("tu-vung", { cau: BAI, so: 5 }, { KHO, AI: aiTu("hong") }, ve);
+dung("chọn từ: AI trả sai dạng thì báo 502", r.st === 502, r);
+r = await goi("tu-vung", { cau: [], so: 5 }, { KHO, AI: aiTu("ok") }, ve);
+dung("chọn từ: không có bài thì báo lỗi", r.st === 400, r);
+
 fs.rmSync(path.dirname(tam), { recursive: true, force: true });
 console.log(sai ? `Có ${sai} chỗ sai` : "Tất cả đúng");
 process.exit(sai ? 1 : 0);
