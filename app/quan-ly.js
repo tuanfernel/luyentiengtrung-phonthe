@@ -122,6 +122,7 @@ function manThem() {
     '<div class="dem-dan"><span id="q-dem"></span><span>Bấm giữ trong ô rồi chọn Dán</span></div>' +
     '<div class="goi-y">Dán chữ anh soạn trong Zalo, Messenger, Word, Google Doc hay trang web. File PDF thì anh dùng thẻ Chọn file. Bài cần có chữ Hán phồn thể; bính âm, tiếng Việt có thì giữ, thiếu thì máy điền.</div>' +
     '<label class="cong-tac ai"><span class="chu"><b>Nhờ AI xếp <span class="nhan-ai">AI</span></b><small>Bật khi chữ dán lộn xộn, không theo mẫu. Để tắt thì app đọc theo cách thường.</small></span><input type="checkbox" id="q-ai"><span class="nut-gat" aria-hidden="true"></span></label>' +
+    '<div class="goi-y tu-may">📚 Bài chưa có từ vựng thì máy tự lọc từ đáng học, nghĩa có nhãn <span class="may">máy dịch</span>. Anh xem và bỏ bớt ở bước sau.</div>' +
     '<div class="goi-y ai" id="q-ai-nho">AI sẽ xếp lại thành thẻ, rồi em đếm chữ Hán từng thẻ so với chữ anh dán. Thẻ nào thiếu chữ thì tô vàng để anh sửa tay. Mỗi ngày dùng được khoảng 2 file cỡ 20 trang.</div></div>' +
     '<label for="q-ngay">Ngày buổi học</label><input id="q-ngay" type="date">' +
     '<label for="q-td">Tiêu đề buổi học</label><input id="q-td" type="text" placeholder="Ví dụ: Bài 2, luyện công buổi sáng">' +
@@ -180,12 +181,12 @@ function kiemDan(s) {
 
 /* ---------- 3. nạp bài ---------- */
 var BUOC = [["tai", "Tải file về"], ["doc", "Đọc chữ Hán phồn thể"], ["ai", 'AI xếp bài thành thẻ <span class="nhan-ai">AI</span>'], ["dem", "Đếm lại chữ Hán từng thẻ"],
-            ["am", "Điền chú âm và bính âm"], ["dich", 'Máy dịch tiếng Việt chỗ thiếu <span class="nhan-ai">AI</span>'], ["giong", "Thu giọng đọc"], ["xem", "Chờ xem lại rồi lưu"]];
+            ["am", "Điền chú âm và bính âm"], ["dich", 'Máy dịch tiếng Việt chỗ thiếu <span class="nhan-ai">AI</span>'], ["tu", 'Máy chọn từ vựng <span class="nhan-ai">AI</span>'], ["giong", "Thu giọng đọc"], ["xem", "Chờ xem lại rồi lưu"]];
 var CHI_AI = { ai: 1, dem: 1 };  // hai bước này chỉ hiện khi file đi đường AI
 function manNap() {
   man("Đang nạp bài",
     '<div class="thanh"><i id="q-thanh"></i></div><div class="goi-y" style="margin-bottom:8px">Khoảng 2 đến 4 phút. Anh để nguyên màn hình này, đừng đóng.</div>' +
-    '<ul class="buoc">' + BUOC.map(function (b) { return '<li class="doi" id="q-b-' + b[0] + '"' + (CHI_AI[b[0]] || b[0] === "dich" ? ' hidden' : "") + '><span class="dot"></span><div>' + b[1] + '<small></small></div></li>'; }).join("") + "</ul>" +
+    '<ul class="buoc">' + BUOC.map(function (b) { return '<li class="doi" id="q-b-' + b[0] + '"' + (CHI_AI[b[0]] || b[0] === "dich" || b[0] === "tu" ? ' hidden' : "") + '><span class="dot"></span><div>' + b[1] + '<small></small></div></li>'; }).join("") + "</ul>" +
     '<div class="pp-bao" id="q-bao"></div>', false);
   soBuoc();
 }
@@ -379,10 +380,12 @@ function aiXepBai(chu) {
 
 var ban = null;  // bài đang nạp
 // thu 4 giọng đọc cho bài; tienDo(chữ báo, tỉ lệ 0..1)
-function thuGiong(b, tienDo) {
-  b.am = {}; b._tieng = {};
+// chi = "tu": chỉ thu lại phần từ vựng (anh bỏ bớt từ máy chọn), giữ nguyên tiếng bài đọc
+function thuGiong(b, tienDo, chi) {
+  if (!chi) { b.am = {}; b._tieng = {}; }
+  else Object.keys(b.am).forEach(function (g) { delete b.am[g][chi]; delete b._tieng[g + "-" + chi]; if (!Object.keys(b.am[g]).length) delete b.am[g]; });
   return Promise.all([window.SpeechSDK ? null : napScript(SDK), veGiong()]).then(function () {
-    var phan = [["cau", b.cau.map(function (c) { return c.zh; }), "\n"], ["tu", b.tu.map(function (w) { return w.zh; }), "。\n"]].filter(function (p) { return p[1].length; });
+    var phan = [["cau", b.cau.map(function (c) { return c.zh; }), "\n"], ["tu", b.tu.map(function (w) { return w.zh; }), "。\n"]].filter(function (p) { return p[1].length && (!chi || p[0] === chi); });
     var viec = Promise.resolve(), tong = GIONG.length * phan.length, xong = 0, ghi = {};
     GIONG.forEach(function (g) {
       var ten = g.vung + " " + (/\(nam\)/.test(g.ten) ? "nam" : "nữ");
@@ -395,7 +398,7 @@ function thuGiong(b, tienDo) {
             b.am[g.ma][p[0]] = { doan: r.doan };
             b._tieng[g.ma + "-" + p[0]] = r.tieng;
             xong++;
-            if (Object.keys(b.am[g.ma]).length === phan.length) ghi[g.ma] = ten + " ✓";
+            if (p === phan[phan.length - 1]) ghi[g.ma] = ten + " ✓";
             tienDo(GIONG.map(function (x) { return ghi[x.ma] || ""; }).filter(Boolean).join(" · "), xong / tong);
           });
         });
@@ -435,7 +438,7 @@ function napBai(f) {
     buoc("am", "xong", (kq.ai ? "theo sách Đài Loan, bính âm có trong file giữ nguyên, chỗ thiếu máy điền" : "theo sách Đài Loan, bính âm giữ đúng như anh viết") +
       (kq.duyet.length ? " · " + kq.duyet.length + " chữ cần xem lại" : ""));
     // câu, từ thiếu tiếng Việt: máy dịch, gắn nhãn "máy dịch"
-    return dichThieu(kq).then(function () { return kq; });
+    return dichThieu(kq).then(function () { return locTuMay(kq); }).then(function () { return kq; });
   }).then(function (kq) {
     ban = { ma: f.ngay.replace(/-/g, "") + "-" + Math.random().toString(36).slice(2, 6), ngay: f.ngay, tieude: f.tieude, ghichu: f.ghichu,
             nguon: f.link || nguon.ten, cau: kq.cau, tu: kq.tu, muc: kq.muc, am: {}, _duyet: kq.duyet, _bao: kq.bao || [], _tieng: {},
@@ -494,6 +497,63 @@ function dichThieu(kq) {
     buoc("dich", n ? "xong" : "loi", (n ? "dịch được " + n + ", " : "") + "còn " + con + " chưa dịch" + (loiCuoi ? ": " + esc(loiCuoi.message) : ""));
     kq.bao = ["Máy chưa dịch được " + con + " câu hoặc từ" + (loiCuoi ? " (" + loiCuoi.message + ")" : "") + ", tạm để trống. Muốn dịch lại thì anh nạp lại bài sau."].concat(kq.bao || []);
   });
+}
+
+/* máy chọn từ vựng: bài chưa có bảng từ vựng thì AI chọn từ đáng học kèm nghĩa (nhãn máy dịch).
+   Bính âm, chú âm lấy đúng từ câu chứa từ đó, nên khớp với bài đọc. Anh bỏ tích ở màn xem lại thì lúc lưu bỏ từ đó. */
+var TU_BAI_DAI = 5800;
+function soTuMay(n) { return Math.max(3, Math.min(20, Math.round(n / 3))); }
+function chuCuaTu(cau, k, i, n) { return cau[k].chu.slice(i, i + n).map(function (x) { return x.slice(); }); }
+function locTuMay(kq) {
+  if (kq.tu.length || kq.muc || kq.cau.length < 2) return Promise.resolve();
+  var cau = [], dai = 0;
+  kq.cau.forEach(function (c) { if (!X.demHan(c.zh || "") || dai + c.zh.length > TU_BAI_DAI) return; cau.push(c.zh); dai += c.zh.length + 1; });
+  if (!cau.length) return Promise.resolve();
+  var so = soTuMay(kq.cau.length);
+  var li = document.getElementById("q-b-tu"); if (li) li.hidden = false; soBuoc();
+  buoc("tu", "dang", "bài chưa có từ vựng, máy lọc khoảng " + so + " từ");
+  var goiTu = function () { return goi("tu-vung", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cau: cau, so: so }) }).then(function (r) { return r.json(); }); };
+  return goiTu().catch(function (e) { if (e.st !== 502) throw e; return cho(2000).then(goiTu); }).then(function (d) {
+    (d.tu || []).forEach(function (w) {
+      for (var k = 0; k < kq.cau.length; k++) {
+        var c = kq.cau[k], vt = c.zh.indexOf(w.zh); if (vt < 0) continue;
+        var i = Array.from(c.zh.slice(0, vt)).length, n = Array.from(w.zh).length, chu = chuCuaTu(kq.cau, k, i, n);
+        var m = { zh: w.zh, py: chu.map(function (x) { return x[1]; }).filter(Boolean).join(" "), vi: w.vi, chu: chu, vi_may: true, may_chon: true, _goc: [k, i, n] };
+        if (c.py_may) m.py_may = true;
+        kq.tu.push(m); return;
+      }
+    });
+    if (kq.tu.length) return buoc("tu", "xong", kq.tu.length + " từ · anh bỏ bớt ở bước xem lại");
+    buoc("tu", "loi", "máy không tìm được từ nào hợp");
+    kq.bao = ["Máy chưa chọn được từ vựng nào cho bài này, bài lưu không có từ vựng."].concat(kq.bao || []);
+  }, function (e) {
+    if (e.st === 401) throw e;
+    buoc("tu", "loi", esc(e.message));
+    kq.bao = ["Máy chưa chọn được từ vựng (" + e.message + "), bài lưu không có từ vựng."].concat(kq.bao || []);
+  });
+}
+function veHopTuMay(b) {
+  var ds = b.tu.filter(function (m) { return m.may_chon; });
+  if (!ds.length) return "";
+  return '<div class="hop-tu-may"><div class="tm-dau">📚 Máy lọc ' + ds.length + ' từ vựng từ bài này <span class="may">máy dịch</span></div>' +
+    '<div class="tm-goi">Bỏ dấu tích ở từ không cần học. Học viên thấy nhãn máy dịch ở phần nghĩa.</div><ul>' +
+    b.tu.map(function (m, j) {
+      if (!m.may_chon) return "";
+      return '<li' + (m._bo ? ' class="bo"' : "") + '><label><input type="checkbox" data-tu-may="' + j + '"' + (m._bo ? "" : " checked") + '><span class="tm-zh">' + esc(m.zh) +
+        '</span><span class="tm-py">' + esc(m.py) + '</span><span class="tm-vi">' + esc(m.vi) + "</span></label></li>";
+    }).join("") + "</ul></div>";
+}
+// lúc lưu: bỏ từ anh đã bỏ tích, lấy lại bính âm, chú âm của từ máy chọn theo câu (anh có thể vừa chọn lại cách đọc)
+function chotTuMay(b) {
+  var co = b.tu.some(function (m) { return m._bo; });
+  b.tu = b.tu.filter(function (m) { return !m._bo; });
+  b.tu.forEach(function (m) {
+    if (!m._goc) return;
+    m.chu = chuCuaTu(b.cau, m._goc[0], m._goc[1], m._goc[2]);
+    m.py = m.chu.map(function (x) { return x[1]; }).filter(Boolean).join(" ");
+    delete m._goc; delete m._bo;
+  });
+  return co;
 }
 
 /* ---------- 4. xem lại rồi lưu ---------- */
@@ -626,7 +686,7 @@ function manXem() {
   });
   var thieuViet = b.cau.concat(b.tu).filter(function (m) { return !m.vi; }).length;
   var baoMay = b._bao.slice();
-  var mayDich = b.cau.concat(b.tu).filter(function (m) { return m.vi_may; });
+  var mayDich = b.cau.concat(b.tu).filter(function (m) { return m.vi_may && !m.may_chon; });
   if (thieuViet && !/chưa dịch được/.test(baoMay.join(" "))) baoMay.push(thieuViet + " câu hoặc từ chưa có tiếng Việt, tạm để trống.");
   // anh xem nhanh máy đã dịch gì (trùng chữ thì hiện một lần)
   var daHien = {}, dsDich = mayDich.filter(function (m) { if (daHien[m.zh]) return false; daHien[m.zh] = 1; return true; });
@@ -634,9 +694,9 @@ function manXem() {
     dsDich.map(function (m) { return '<li><span class="zh">' + esc(m.zh) + "</span>" + esc(m.vi) + "</li>"; }).join("") + "</ul></details>" : "";
   var laAi = b._ai && b.muc, coVang = laAi && b.muc.some(function (m) { return m.vang; });
   man("Xem lại trước khi lưu", (laAi ? veCacThe() :
-    '<div class="so-lieu"><div><b>' + b.cau.length + "</b><span>" + (b.muc ? "mục" : "câu") + "</span></div><div><b>" + b.tu.length + "</b><span>từ vựng</span></div><div><b>" + Object.keys(b.am).length + "</b><span>giọng đọc</span></div></div>" +
+    '<div class="so-lieu"><div><b>' + b.cau.length + "</b><span>" + (b.muc ? "mục" : "câu") + "</span></div><div>" + '<b id="q-so-tu">' + b.tu.filter(function (m) { return !m._bo; }).length + "</b><span>từ vựng</span></div><div><b>" + Object.keys(b.am).length + "</b><span>giọng đọc</span></div></div>" +
     (baoMay.length ? '<div class="hop-bao"><b>Máy báo ' + baoMay.length + " điều:</b><ul>" + baoMay.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "")) +
-    (laAi && thieuViet ? '<div class="goi-y" style="margin-top:10px">' + thieuViet + " đoạn chưa có tiếng Việt, tạm để trống.</div>" : "") + hopDich +
+    (laAi && thieuViet ? '<div class="goi-y" style="margin-top:10px">' + thieuViet + " đoạn chưa có tiếng Việt, tạm để trống.</div>" : "") + veHopTuMay(b) + hopDich +
     (dsDuyet.length ? '<div class="lb">Chữ cần xem lại (' + dsDuyet.length + ')</div><div class="goi-y">Chạm vào cách đọc đúng. Không chạm thì giữ như máy chọn (ô viền xanh).</div>' + dsDuyet.map(veMotXem).join("") : '<div class="lb">Không có chữ nào cần xem lại.</div>') +
     '<div class="hai"><button class="nut-luu phu2" id="q-huy">Huỷ</button><button class="nut-luu" id="q-luu">Lưu buổi học</button></div>' +
     '<div class="nho">' + (coVang ? "Còn thẻ vàng vẫn lưu được, học viên thấy thẻ như AI đã xếp. " : "") +
@@ -658,14 +718,24 @@ function manXem() {
       };
     });
   });
+  CS.querySelectorAll("[data-tu-may]").forEach(function (o) {
+    o.onchange = function () {
+      var m = b.tu[+o.dataset.tuMay]; m._bo = !o.checked; o.closest("li").classList.toggle("bo", m._bo);
+      var so = $("#q-so-tu"); if (so) so.textContent = b.tu.filter(function (x) { return !x._bo; }).length;
+    };
+  });
   $("#q-huy").onclick = function () { if (confirm("Bỏ bài vừa nạp? Phải nạp lại từ đầu nếu cần.")) { ban = null; manThem(); } };
   $("#q-luu").onclick = luu;
 }
 function luu() {
   var b = ban, nut = $("#q-luu"); nut.disabled = true; $("#q-huy").disabled = true; dangNap = true;
   // anh đã sửa chữ của thẻ: thu lại giọng đọc cho khớp chữ mới rồi mới lưu
-  var dau = !b._doiChu ? Promise.resolve() : thuGiong(b, function (ghi, p) { bao($("#q-bao"), "Đang thu lại giọng đọc " + Math.round(p * 100) + "%: " + ghi, true); })
-    .then(function () { b._doiChu = false; });
+  // anh bỏ bớt từ máy chọn: thu lại riêng phần từ vựng để tiếng đọc không còn từ đã bỏ
+  var boTu = chotTuMay(b);
+  var dau = b._doiChu ? thuGiong(b, function (ghi, p) { bao($("#q-bao"), "Đang thu lại giọng đọc " + Math.round(p * 100) + "%: " + ghi, true); })
+    .then(function () { b._doiChu = false; })
+    : boTu ? thuGiong(b, function (ghi, p) { bao($("#q-bao"), "Đang thu lại giọng đọc từ vựng " + Math.round(p * 100) + "%: " + ghi, true); }, "tu")
+    : Promise.resolve();
   var ten = [], xong = 0;
   var viec = dau.then(function () {
     ten = Object.keys(b._tieng); bao($("#q-bao"), "Đang lưu tiếng đọc 0/" + ten.length + "...", true);
