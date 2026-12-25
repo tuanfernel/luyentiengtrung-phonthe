@@ -173,11 +173,135 @@ for (const [zh, py] of [
   thu("bảng toàn từ vẫn chỉ ở Từ vựng", k4.cau.length === 1 && k4.tu.length === 3);
 }
 
+// 5g. Bài chữ giản thể: máy đổi sang phồn thể, chỗ chưa chắc thì hỏi lại; bài phồn thể không bị đụng tới
+{
+  const tg = X.TuDien(fs.readFileSync(path.join(goc, "app", "tu-dien", "tw.txt"), "utf8"));
+  if (X.napGianPhon) X.napGianPhon(tg, fs.readFileSync(path.join(goc, "app", "tu-dien", "gian-phon.txt"), "utf8"));
+  const bang = h => X.xuLy([{ k: "bang", hang: h.map((r, i) => [String(i + 1), ...r]) }], tg);
+  const doi = q => q.duyet.filter(d => d.ly_do === "doi_chu");
+  const g1 = bang([["Bạn khỏe không?", "你好吗？", "Nǐ hǎo ma?"], ["Chị ấy ở trong nhà.", "她在家里。", "Tā zài jiā lǐ."], ["Tóc cô giáo dài.", "老师的头发很长。", "Lǎoshī de tóufa hěn cháng."],
+    ["Ngày kia tôi gửi thư.", "后天我发一封信。", "Hòutiān wǒ fā yì fēng xìn."], ["Tôi muốn ăn mì.", "我想吃面条。", "Wǒ xiǎng chī miàntiáo."], ["Có một con mèo.", "这里有一只猫。", "Zhèlǐ yǒu yì zhī māo."], ["Bây giờ 8 giờ.", "现在八点钟。", "Xiànzài bā diǎn zhōng."]]);
+  thu("bài giản thể đổi sang phồn thể đúng chữ (đang ra " + g1.cau.map(c => c.zh).join("|") + ")", g1.cau.map(c => c.zh).join("|") === "你好嗎？|她在家裡。|老師的頭髮很長。|後天我發一封信。|我想吃麵條。|這裡有一隻貓。|現在八點鐘。");
+  thu("đổi chữ rồi vẫn giữ bính âm trong file, chú âm theo chữ mới", g1.cau[0].py === "Nǐ hǎo ma" && g1.cau[0].chu[2][0] === "嗎" && g1.cau[0].chu[2][2] === "˙ㄇㄚ" && !g1.cau[0].py_may);
+  thu("giữ lại câu gốc để anh so, có lời báo máy đổi", g1.cau[0]._gian === "你好吗？" && g1.bao.some(b => /máy đổi/.test(b)) && !g1.bao.some(b => /xem lại file gốc/.test(b)));
+  thu("bính âm hay từ quen đã rõ thì không hỏi", doi(g1).length === 0);
+  // hai chữ đứng cạnh nhau nhưng thuộc hai từ khác nhau: không được ghép nhầm (一家|什么 không phải 傢什, 外面|人 không phải 麵人)
+  const g3 = X.xuLy(X.docChu("你们的是一家什么公司？\n外面人很多。\n里面条件很好。\n那只能这样。\n学校规定制度。\n他拿着书。\n中文系有很多学生。"), tg);
+  thu("không ghép nhầm chữ qua hai từ (" + g3.cau.map(c => c.zh).join("") + ")", g3.cau.map(c => c.zh).join("") === "你們的是一家什麼公司？外面人很多。裡面條件很好。那只能這樣。學校規定制度。他拿著書。中文系有很多學生。");
+  // 兒 đọc dính: "nǎr" là hai chữ 哪兒, vẫn là bính âm của file
+  const g4 = bang([["Đi đâu?", "昨天你的姐姐去哪儿？", "Zuótiān nǐ de jiějie qù nǎr?"], ["Uống trà", "我要喝点儿热茶。", "Wǒ yào hē diǎnr rè chá."], ["Ở đâu", "你住在哪儿/你住哪儿/", "Nǐ zhù zài nǎr/nǐ zhù nǎr/"]]);
+  thu("nǎr, diǎnr vẫn là bính âm của file (" + g4.cau.map(c => c.py + (c.py_may ? " [máy]" : "")).join(" | ") + ")", g4.cau.every(c => !c.py_may && c.chu.some(x => x[0] === "兒" && x[1] === "r")) && !g4.bao.some(b => /phát âm/.test(b)));
+  // bính âm trong file viết cho câu khác: báo một lần, không hỏi từng chữ
+  const g5 = bang([["Rẽ phải", "到第一个红绿灯就往右拐，走路大概五分钟就到。", "Dào dì yí ge shízì lùkǒu jiù wǎng yòu guǎi, zǒulù dàgài wǔ fēnzhōng jiù dào."], ["Mệt", "今天我的工作很忙。", "Jīntiān wǒ de gōngzuò hěn lèi."]]);
+  thu("bính âm lệch cả câu: máy điền lại, báo một dòng; lệch một chữ thì vẫn hỏi", g5.duyet.filter(d => d.ly_do === "lech").length === 1 && g5.cau[0].py_may && g5.bao.some(b => /bính âm.*không khớp/i.test(b) && /紅綠燈/.test(b)));
+  // không có bính âm: chữ 发 đứng riêng không biết là 發 hay 髮
+  const g2 = X.xuLy(X.docChu("妈妈说他要发。\n你们学习汉语吗？"), tg), h2 = doi(g2);
+  thu("chữ chưa chắc thì vào danh sách xem lại, có cả hai chữ để chọn", h2.length === 1 && h2[0].goc === "发" && h2[0].chon.slice(0, 2).join("") === "發髮" && g2.cau[0].zh === "媽媽說他要發。");
+  if (X.chonChu) {
+    const m = g2.cau[0], khac = X.chonChu(m, h2[0].vi_tri, "髮", tg);
+    thu("anh chọn chữ khác: đổi cả chữ, chú âm, bính âm và báo phải thu lại giọng", khac && m.zh === "媽媽說他要髮。" && m.chu[5][2] === "ㄈㄚˇ" && m.chu[5][1] === "fǎ");
+  }
+  const cu = [["Đồng tu", "同修", "tóngxiū"], ["Sau hoàng hậu", "皇后在那里說話。", "Huánghòu zài nàlǐ shuōhuà."], ["Hai dặm", "他走了二里路，很高興。", "Tā zǒule èr lǐ lù, hěn gāoxìng."], ["Đài Loan", "我在台灣學中文，朋友都是同修。", "Wǒ zài Táiwān xué Zhōngwén, péngyou dōu shì tóngxiū."]];
+  thu("bài phồn thể giữ nguyên từng chữ", bang(cu).cau.map(c => c.zh).join("|") === cu.map(r => r[1]).join("|") && !bang(cu).bao.some(b => /đổi/.test(b)));
+  const le = bang(cu.concat([["Họ nói", "他们在皇后那里說話。", ""], ["a", "我們都在這裡學習中文。", ""], ["b", "今天天氣很好。", ""]]));
+  thu("bài phồn thể lẫn một chữ giản thể: chỉ đổi đúng chữ đó", le.cau.some(c => c.zh === "他們在皇后那里說話。") && le.bao.some(b => /们/.test(b) && /đổi/.test(b)));
+  // đường AI
+  const ai = X.xepAi([{ loai: "muc", phan: [{ loai: "tu", zh: "学习", py: "xuéxí", vi: "Học" }, { loai: "vi-du", zh: "我们学习汉语。", py: "", vi: "" }] }], tg);
+  thu("thẻ AI cũng đổi sang phồn thể", ai.cau.map(c => c.zh).join("|") === "學習|我們學習漢語。" && ai.tu[0].zh === "學習");
+}
+// 5h. PDF có kẻ bảng: đọc thẳng theo ô, hàng bị ngắt sang trang sau thì nối lại; nhận loại file theo ruột, không theo tên
+{
+  const loai = X.loaiFile || (() => "");
+  const b = s => new Uint8Array([...s].map(c => c.charCodeAt(0))).buffer;
+  thu("nhận ra PDF, Word, Word đời cũ theo ruột file", loai(b("%PDF-1.7 abc")) === "pdf" && loai(b("PK\x03\x04abcd")) === "docx" && loai(b("\xd0\xcf\x11\xe0abcd")) === "doc" && !loai(b("xin chao cac ban")));
+  // trang giả: 4 cột tại x = 40, 80, 260, 430, 610; mỗi hàng cao 40
+  const X4 = [40, 80, 260, 430, 610];
+  const trang = (hang, ngoai) => {
+    const chu = [], ke = [];
+    hang.forEach((r, i) => {
+      const y = 800 - i * 40;
+      X4.slice(0, 4).forEach((x, j) => { ke.push([x, y, X4[j + 1], y], [x, y - 40, X4[j + 1], y - 40]); r[j].split("\n").forEach((t, k) => t && chu.push({ t, x: x + 4, y: y - 14 - k * 15, w: 30, h: 12 })); });
+      X4.forEach(x => ke.push([x, y, x, y - 40]));
+    });
+    (ngoai || []).forEach(o => chu.push(o));
+    return { chu, ke };
+  };
+  const t1 = trang([["1", "Bạn khỏe\nkhông?", "你爸爸媽媽身體\n好嗎？", "Nǐ bàba māma\nshēntǐ hǎo ma?"], ["2", "Tôi rất tốt.", "我很好。", "Wǒ hěn hǎo."], ["1\n0", "Ở nhà xem", "我們都在家看電視。", "Wǒmen dōu"]], [{ t: "Bài đọc số 5", x: 40, y: 820, w: 60, h: 12 }]);
+  const t2 = trang([["", "tivi.", "", "zàijiā kàn diànshì."], ["11", "Hôm nay thứ hai.", "今天星期一。", "Jīntiān xīngqī yī."]]);
+  const k = X.bangPdf ? X.bangPdf([t1, t2]) : null, h = k ? k.filter(x => x.k === "bang").flatMap(x => x.hang) : [];
+  thu("PDF có bảng ra đúng từng hàng, nối hàng ngắt trang", JSON.stringify(h) === JSON.stringify([["1", "Bạn khỏe không?", "你爸爸媽媽身體好嗎？", "Nǐ bàba māma shēntǐ hǎo ma?"], ["2", "Tôi rất tốt.", "我很好。", "Wǒ hěn hǎo."], ["10", "Ở nhà xem tivi.", "我們都在家看電視。", "Wǒmen dōu zàijiā kàn diànshì."], ["11", "Hôm nay thứ hai.", "今天星期一。", "Jīntiān xīngqī yī."]]));
+  thu("PDF không kẻ bảng thì trả rỗng để đi đường AI như trước", !!X.bangPdf && X.bangPdf([{ chu: t1.chu, ke: [] }]) === null);
+}
+
+// 5i. Chữ đọc từ ảnh: dòng "chữ Hán | nghĩa" là bảng từ vựng (có khi hai nửa bảng nằm chung một dòng), không lẫn dấu / → 例： vào câu
+{
+  const anh = `學法時注意的幾個事項
+MỘT SỐ ĐIỀU CẦN CHÚ Ý KHI HỌC PHÁP
+學法時一定要端正姿勢，靜心學法。
+Khi học Pháp nhất định phải giữ tư thế ngay ngắn, tĩnh tâm học Pháp.
+盡量不要遲到，手機關閉或設置震動。
+Cố gắng đừng đến muộn, điện thoại tắt hoặc để chế độ rung.
+不要讀得太快，不要搶字，也不要漏字。
+Không đọc quá nhanh, không đọc chen chữ, cũng không bỏ sót chữ.
+提前調好話筒音量，讀法時聲音要明亮。
+Điều chỉnh micro trước, khi đọc Pháp giọng phải rõ ràng.
+精力集中，不要老犯困，突破這個狀態。
+Tập trung tinh thần, đừng hay buồn ngủ, đột phá trạng thái này.
+珍惜當地的學法交流環境。
+Trân quý môi trường học Pháp giao lưu tại địa phương.
+核心詞彙 / TỪ VỰNG TRỌNG ĐIỂM
+學法 | học Pháp | 話筒 | micro
+端正姿勢 | giữ tư thế ngay ngắn | 音量 | âm lượng
+靜心 | tĩnh tâm | 明亮 | rõ ràng
+敬師敬法 | kính Sư, kính Pháp | 精力集中 | tập trung tinh thần
+遲到 | đến muộn | 犯困 | buồn ngủ
+震動 / 靜音 | chế độ rung / im lặng | 突破 | đột phá
+搶字 | đọc chen / chạy chữ | 交流環境 | môi trường giao lưu
+漏字 | bỏ sót chữ | 共同精進 | cùng nhau tinh tấn
+實用句型 / MẪU CÂU
+學法時，一定要…… → Khi học Pháp, nhất định phải...
+例：學法時，一定要端正姿勢。
+盡量不要…… → Cố gắng đừng...
+例：學法時盡量不要遲到。
+不要……也不要…… → Đừng... cũng đừng...
+例：不要搶字，也不要漏字。
+靜心學法・共同精進
+Tĩnh tâm học Pháp · Cùng nhau tinh tấn`;
+  const q = X.xuLy(X.docChu(anh), td);
+  thu("trang ảnh: 16 từ vựng, nửa trái trước nửa phải sau (" + q.tu.map(w => w.zh).join(" ") + ")", q.tu.map(w => w.zh).join(" ") === "學法 端正姿勢 靜心 敬師敬法 遲到 震動 / 靜音 搶字 漏字 話筒 音量 明亮 精力集中 犯困 突破 交流環境 共同精進");
+  thu("trang ảnh: từ nào cũng có nghĩa đúng", q.tu.every(w => w.vi) && q.tu[8].vi === "micro" && q.tu[3].vi === "kính Sư, kính Pháp" && q.tu[5].vi === "chế độ rung / im lặng" && q.tu[15].vi === "cùng nhau tinh tấn");
+  thu("trang ảnh: câu giữ đủ, có nghĩa, không dính dấu / → 例：", q.cau.length === 16 && q.cau[1].zh === "學法時一定要端正姿勢，靜心學法。" && /^Khi học Pháp nhất định/.test(q.cau[1].vi) && !q.cau.some(c => /[\/→|]|^例/.test(c.zh)) && !q.bao.some(b => /gõ dở|gõ nhầm/.test(b)));
+  const b3 = X.xuLy(X.docChu("| 漢字 | 拼音 | 越文 |\n|---|---|---|\n| 學法 | xuéfǎ | học Pháp |\n| 靜心 | jìngxīn | tĩnh tâm |"), td);
+  thu("bảng có cột bính âm (cả kiểu dán từ nơi khác) cũng đọc được", b3.tu.map(w => w.zh + "=" + w.py + "=" + w.vi).join(";") === "學法=xué fǎ=học Pháp;靜心=jìng xīn=tĩnh tâm" && !b3.tu.some(w => w.py_may) && b3.cau.length === 0);
+}
+
+// 5k. Gộp nhiều nguồn (link, file, chữ dán) vào một buổi: nối theo thứ tự, số thứ tự các chỗ cần xem vẫn trỏ đúng, từ trùng chỉ giữ một
+{
+  const n1 = X.xuLy(X.docChu("我們在這裡學法。\n學法 | học Pháp\n靜心 | tĩnh tâm"), td);
+  const n2 = X.xuLy([{ k: "bang", hang: [["同修", "tóngxiū", "Đồng tu", "我們都是同修。 Wǒmen dōu shì tóngxiū. Chúng tôi đều là đồng tu."], ["精進", "jīngjìn", "Tinh tấn", "大家要精進。 Dàjiā yào jīngjìn. Mọi người phải tinh tấn."]] }], td);
+  const n3 = X.xuLy(X.docChu("他長得很高。\n靜心 | tĩnh tâm\n長 | dài"), td);
+  const g = X.gopBai ? X.gopBai([n1, n2, n3]) : { cau: [], tu: [], duyet: [], bao: [] };
+  thu("gộp: đủ câu theo thứ tự nguồn (" + g.cau.length + ")", g.cau.length === n1.cau.length + n2.cau.length + n3.cau.length && g.cau[0].zh === "我們在這裡學法。" && g.cau[g.cau.length - 1].zh === "他長得很高。");
+  thu("gộp: từ trùng chỉ giữ một (" + g.tu.map(w => w.zh).join(" ") + ")", g.tu.map(w => w.zh).join(" ") === "學法 靜心 同修 精進 長");
+  const tro = d => (d.phan === "tu" ? g.tu : g.cau)[d.muc];
+  thu("gộp: chỗ cần xem lại vẫn trỏ đúng chữ", g.duyet.length > 0 && g.duyet.every(d => tro(d) && tro(d).chu[d.vi_tri][0] === d.chu) && g.duyet.some(d => d.chu === "長" && d.phan === "tu"));
+  thu("gộp bài có thẻ với bài thường: câu thường thành thẻ câu, số thẻ đếm liền", !!g.muc && g.cau.every(c => g.muc[c.m]) && g.muc[0].loai === "cau" && g.muc.filter(m => m.so).map(m => m.so).join() === "1,2");
+  const h = X.gopBai ? X.gopBai([n1, n3]) : {};
+  thu("gộp bài thường với nhau thì không sinh thẻ; một nguồn thì giữ nguyên", h.cau && !h.muc && X.gopBai([n1]) === n1);
+}
+
+// 5l. Nhận ảnh theo ruột file
+{
+  const b = (...x) => new Uint8Array([...x.flatMap(y => typeof y === "string" ? [...y].map(c => c.charCodeAt(0)) : y), ...new Array(20).fill(0)]).buffer;
+  thu("nhận ảnh JPG, PNG, WEBP, HEIC theo ruột file", [b(0xff, 0xd8, 0xff), b(0x89, "PNG"), b("RIFF", 1, 10, 13, 4, "WEBP"), b(0, 0, 0, 24, "ftypheic")].every(x => X.loaiFile(x) === "anh"));
+  thu("PDF, Word, file lạ không nhầm thành ảnh", X.loaiFile(b("%PDF-1.7")) === "pdf" && X.loaiFile(b("PK", 3, 4)) === "docx" && X.loaiFile(b("hello")) === "");
+}
+
 // 6. Dấu phiên bản trong app/index.html phải khớp các file phần quản lý, không thì iPad dùng bản cũ đang giữ trong bộ nhớ đệm
 {
   const { createHash } = await import("crypto");
   const dau = f => createHash("md5").update(fs.readFileSync(path.join(goc, "app", f))).digest("hex").slice(0, 4);
-  const can = ["quan-ly.js", "xu-ly.js", "tu-dien/tw.txt", "ghi-am.js", "ghi-mp3.js", "thu-vien/lame.min.js"].map(dau).join("");
+  const can = ["quan-ly.js", "xu-ly.js", "tu-dien/tw.txt", "tu-dien/gian-phon.txt", "ghi-am.js", "ghi-mp3.js", "thu-vien/lame.min.js"].map(dau).join("");
   const co = (fs.readFileSync(path.join(goc, "app", "index.html"), "utf8").match(/TAPDOC_PB="([^"]*)"/) || [])[1];
   thu("dấu phiên bản trong index.html khớp file (cần " + can + ", đang " + co + "; chạy: python3 cong-cu/nap-buoi.py --chi-index)", co === can);
 }

@@ -102,6 +102,41 @@ dung("chọn từ: AI trả sai dạng thì báo 502", r.st === 502, r);
 r = await goi("tu-vung", { cau: [], so: 5 }, { KHO, AI: aiTu("ok") }, ve);
 dung("chọn từ: không có bài thì báo lỗi", r.st === 400, r);
 
+// ----- đọc chữ trong ảnh /api/doc-anh: hai máy đọc, chỗ khác nhau thì báo -----
+const ANH = "data:image/jpeg;base64,/9j/4AAQ";
+const chinh = "學法時一定要端正姿勢，靜心學法。\nKhi học Pháp nhất định phải ngay ngắn.\n話筒 | micro\n音量 | âm lượng";
+let goiAnh = [];
+const aiAnh = (a, b) => ({
+  run: async (m, o) => {
+    goiAnh.push({ m, anh: o.messages[0].content[1].image_url.url });
+    const v = /qwen/.test(m) ? a : b;
+    if (v instanceof Error) throw v;
+    return /qwen/.test(m) ? { choices: [{ message: { content: v } }] } : { response: v };
+  },
+});
+const het = new Error("4006: you have used up your daily free allocation of 10,000 neurons");
+r = await goi("doc-anh", { anh: ANH }, { KHO, AI: aiAnh(chinh, chinh) });
+dung("ảnh: chưa đăng nhập thì không cho", r.st === 401, r);
+r = await goi("doc-anh", { anh: ANH }, env, ve);
+dung("ảnh: máy chủ chưa gắn AI thì báo 503", r.st === 503, r);
+goiAnh = []; r = await goi("doc-anh", { anh: ANH }, { KHO, AI: aiAnh("```\n" + chinh + "\n```", chinh.replace("話筒", "話簡")) }, ve);
+dung("ảnh: lấy chữ của máy chính, bỏ dấu ```, gửi đúng ảnh cho hai máy", r.st === 200 && r.d.chu === chinh && goiAnh.length === 2 && goiAnh.every(x => x.anh === ANH), { r, goiAnh });
+dung("ảnh: chỉ báo đúng chỗ hai máy đọc khác nhau", JSON.stringify(r.d.khac) === JSON.stringify([{ doc: "話筒", kia: "話簡" }]), r);
+r = await goi("doc-anh", { anh: ANH }, { KHO, AI: aiAnh(chinh, new Error("bận")) }, ve);
+dung("ảnh: máy phụ lỗi vẫn đọc được, nói rõ chỉ có một máy", r.st === 200 && r.d.chu === chinh && !r.d.khac.length && r.d.hai_may === false, r);
+r = await goi("doc-anh", { anh: ANH }, { KHO, AI: aiAnh(new Error("bận"), chinh) }, ve);
+dung("ảnh: máy chính lỗi thì dùng bản của máy phụ", r.st === 200 && r.d.chu === chinh && r.d.hai_may === false, r);
+r = await goi("doc-anh", { anh: ANH }, { KHO, AI: aiAnh(het, het) }, ve);
+dung("ảnh: hết lượt AI thì báo 429", r.st === 429 && /hết lượt/.test(r.d.loi), r);
+r = await goi("doc-anh", { anh: ANH }, { KHO, AI: aiAnh("hello", "") }, ve);
+dung("ảnh: không có chữ Hán thì báo rõ", r.st === 422 && /chữ Hán/.test(r.d.loi), r);
+for (const x of ["", "https://vi-du.com/a.jpg", "data:text/html;base64,AAAA"]) {
+  goiAnh = []; r = await goi("doc-anh", { anh: x }, { KHO, AI: aiAnh(chinh, chinh) }, ve);
+  dung("ảnh: không phải ảnh thì từ chối (" + (x || "trống") + ")", r.st === 400 && !goiAnh.length, r);
+}
+r = await goi("doc-anh", { anh: ANH + "A".repeat(4000001) }, { KHO, AI: aiAnh(chinh, chinh) }, ve);
+dung("ảnh: nặng quá thì từ chối", r.st === 413, r);
+
 fs.rmSync(path.dirname(tam), { recursive: true, force: true });
 console.log(sai ? `Có ${sai} chỗ sai` : "Tất cả đúng");
 process.exit(sai ? 1 : 0);
