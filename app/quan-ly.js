@@ -434,7 +434,7 @@ function napBai(f) {
     return docPdf(nguon.buf).then(function (chu) { return quaAi(chu, "file PDF, nhờ AI xếp lại thành thẻ"); });
   }).then(function (kq) {
     if (!kq.cau.length && !kq.tu.length) throw new Error("Không thấy câu tiếng Trung nào trong " + (laDan ? "chữ anh dán" : "file") + ". Bài cần có chữ Hán phồn thể.");
-    if (!kq.ai) buoc("doc", "xong", kq.muc ? kq.cau.length + " mục" : kq.cau.length + " câu, " + kq.tu.length + " từ vựng");
+    if (!kq.ai) buoc("doc", "xong", kq.muc ? soThe(kq) + " mục" : kq.cau.length + " câu, " + kq.tu.length + " từ vựng");
     buoc("am", "xong", (kq.ai ? "theo sách Đài Loan, bính âm có trong file giữ nguyên, chỗ thiếu máy điền" : "theo sách Đài Loan, bính âm giữ đúng như anh viết") +
       (kq.duyet.length ? " · " + kq.duyet.length + " chữ cần xem lại" : ""));
     // câu, từ thiếu tiếng Việt: máy dịch, gắn nhãn "máy dịch"
@@ -669,6 +669,8 @@ function cachChon(d) {
   else (d.chon || []).forEach(function (z) { them(z, X.zyRaPy(z)); });
   return ra;
 }
+// số thẻ của bài xếp theo mục (không đếm dòng tên phần)
+function soThe(b) { return b.muc.filter(function (m) { return m.loai !== "tieu-de"; }).length; }
 function mucCua(d) { return ban[d.phan === "tu" ? "tu" : "cau"][d.muc]; }
 function veMotXem(d, k) {
   var m = mucCua(d), dang = m.chu[d.vi_tri][2];
@@ -694,7 +696,7 @@ function manXem() {
     dsDich.map(function (m) { return '<li><span class="zh">' + esc(m.zh) + "</span>" + esc(m.vi) + "</li>"; }).join("") + "</ul></details>" : "";
   var laAi = b._ai && b.muc, coVang = laAi && b.muc.some(function (m) { return m.vang; });
   man("Xem lại trước khi lưu", (laAi ? veCacThe() :
-    '<div class="so-lieu"><div><b>' + b.cau.length + "</b><span>" + (b.muc ? "mục" : "câu") + "</span></div><div>" + '<b id="q-so-tu">' + b.tu.filter(function (m) { return !m._bo; }).length + "</b><span>từ vựng</span></div><div><b>" + Object.keys(b.am).length + "</b><span>giọng đọc</span></div></div>" +
+    '<div class="so-lieu"><div><b>' + (b.muc ? soThe(b) : b.cau.length) + "</b><span>" + (b.muc ? "mục" : "câu") + "</span></div><div>" + '<b id="q-so-tu">' + b.tu.filter(function (m) { return !m._bo; }).length + "</b><span>từ vựng</span></div><div><b>" + Object.keys(b.am).length + "</b><span>giọng đọc</span></div></div>" +
     (baoMay.length ? '<div class="hop-bao"><b>Máy báo ' + baoMay.length + " điều:</b><ul>" + baoMay.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "")) +
     (laAi && thieuViet ? '<div class="goi-y" style="margin-top:10px">' + thieuViet + " đoạn chưa có tiếng Việt, tạm để trống.</div>" : "") + veHopTuMay(b) + hopDich +
     (dsDuyet.length ? '<div class="lb">Chữ cần xem lại (' + dsDuyet.length + ')</div><div class="goi-y">Chạm vào cách đọc đúng. Không chạm thì giữ như máy chọn (ô viền xanh).</div>' + dsDuyet.map(veMotXem).join("") : '<div class="lb">Không có chữ nào cần xem lại.</div>') +

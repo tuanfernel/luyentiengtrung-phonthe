@@ -98,6 +98,50 @@ thu("pyRaZy('lǜ') = ㄌㄩˋ", X.pyRaZy && X.pyRaZy("lǜ") === "ㄌㄩˋ");
   const k2 = X.xuLy(X.docChu("請問ni'shinis中國人嗎？hi\n今天很冷"), td);
   thu("gõ nhầm nhưng không có câu viết lại thì giữ: " + k2.cau.map(c => c.zh).join(" | "), k2.cau.length === 2 && k2.cau[0].zh === "請問中國人嗎？" && !k2.cau[0].vi);
 }
+// 5c. Bảng kiểu từ điển trong Word (số thứ tự | từ | bính âm | nghĩa | câu giải nghĩa): mỗi hàng thành một thẻ, không rơi câu giải nghĩa,
+// không lấy số thứ tự làm nghĩa (anh Tuấn báo 25/12/2026: file 84 từ mà bài đọc chỉ ra 2 câu)
+{
+  const khoi = [
+    { k: "bang", hang: [["STT", "生詞", "拼音", "Nghĩa", "解釋"],
+      ["1", "妒嫉心", "Dù jí xīn", "Tâm đố kỵ", "心生嫉妒、見不得別人好。\nTâm ghen ghét, đố kỵ."],
+      ["8", "恐懼心", "Kǒng jù xīn", "Tâm sợ hãi", "擔憂、害怕。 qù diào \n\n(Tâm lo lắng, khiếp sợ.)"],
+      ["9", "貪心", "Tān xīn", "Tâm tham", "貪婪、欲求不滿。\nyù qiú bù mǎn\n(Tâm tham lam.)"],
+      ["12", "私心", "Sī xīn , ,z c, s, zh, ch, sh, r +i", "Tư tâm", "自私自利。\nTâm ích kỷ."],
+      ["14", "放縱", "Fàng zòng", "Phóng túng", "不克制自己的欲望, Không kiềm chế dục vọng."],
+      ["15", "狡辯心", "Jiǎo biàn xīn", "Tâm giảo biện", "找藉口推脫、不願認錯Tâm hay tìm cớ bao biện."]] },
+    { k: "dong", t: "第二部分：需要培養的心  xū yào péi yǎng de xīn :  (Phần 2: Những tâm cần vun bồi), j, q, x, y, nü lü  uy ,  nǔ lì , zǒu lù" },
+    { k: "bang", hang: [["磨難 /", "Mó nàn", "Ma nạn", "修煉中的考驗。\nKhảo nghiệm trong tu luyện."], ["慈悲", "Cí bēi", "Từ bi", "廣大無私的愛。\nLòng thương yêu rộng lớn.)"], ["同修", "Tóng xiū", "Đồng tu", ""]] },
+    { k: "dong", t: "第三部分：例句中補充詞彙 (Phần 3: Từ vựng bổ sung)" }];
+  const kq = X.xuLy(khoi, td), muc = kq.muc || [], the = muc.filter(m => m.loai === "muc");
+  thu("bảng từ điển: mỗi hàng một thẻ, bỏ hàng tên cột (đang ra " + the.length + ")", the.length === 9 && the[8].so === 9);
+  const w = z => kq.tu.find(x => x.zh === z) || {}, giai = z => { const i = kq.cau.findIndex(c => c.zh === z && c.l === "tu"); return i >= 0 && (kq.cau[i + 1] || {}).l === "giai-nghia" ? kq.cau[i + 1] : {}; };
+  thu("nghĩa không phải số thứ tự: " + w("妒嫉心").vi, w("妒嫉心").vi === "Tâm đố kỵ" && kq.tu.every(x => !/^\d+$/.test(x.vi)));
+  thu("câu giải nghĩa có đủ chữ Hán và tiếng Việt: " + giai("妒嫉心").zh, giai("妒嫉心").zh === "心生嫉妒、見不得別人好。" && giai("妒嫉心").vi === "Tâm ghen ghét, đố kỵ.");
+  thu("bính âm viết dở trong ô giải nghĩa không lẫn vào tiếng Việt: " + giai("恐懼心").vi + " | " + giai("貪心").vi, giai("恐懼心").vi === "Tâm lo lắng, khiếp sợ." && giai("貪心").vi === "Tâm tham lam." && giai("貪心").py.split(" ").length === 6);
+  thu("ô bính âm có ghi chú thêm vẫn lấy đúng nghĩa: " + w("私心").py + " | " + w("私心").vi, /^sī xīn$/i.test(w("私心").py) && w("私心").vi === "Tư tâm");
+  thu("chữ Hán dính liền tiếng Việt vẫn tách được: " + giai("狡辯心").zh, giai("狡辯心").zh === "找藉口推脫、不願認錯" && giai("放縱").zh === "不克制自己的欲望");
+  thu("dấu / và ngoặc thừa được dọn: " + (kq.tu[6] || {}).zh + " | " + giai("慈悲").vi, (kq.tu[6] || {}).zh === "磨難" && giai("慈悲").vi === "Lòng thương yêu rộng lớn.");
+  const td2 = kq.cau.filter(c => c.l === "tieu-de");
+  thu("dòng 第二部分 thành tiêu đề, nghĩa sạch: " + td2.map(c => c.zh + " = " + c.vi).join(" | "), td2.length === 2 && td2[0].zh === "第二部分：需要培養的心" && td2[0].vi === "Phần 2: Những tâm cần vun bồi" && td2[1].zh === "第三部分：例句中補充詞彙" && td2[1].vi === "Phần 3: Từ vựng bổ sung");
+  thu("thứ tự như trong file: tiêu đề phần 2 đứng ngay trước 磨難", (kq.cau[kq.cau.indexOf(td2[0]) + 1] || {}).zh === "磨難");
+  thu("chỗ bỏ đi thì có báo", kq.bao.some(b => /nǔ lì/.test(b)));
+  // chữ Hán trong file phải có đủ trong thẻ (trừ hàng tên cột)
+  const goc = khoi.map(b => b.k === "dong" ? b.t : b.hang.filter(h => h[0] !== "STT").flat().join("\n")).join("\n");
+  thu("không rơi chữ Hán nào", X.hanCua(goc).sort().join("") === X.hanCua(kq.cau.map(c => c.zh).join("")).sort().join(""));
+  // bảng 3 cột quen thuộc giữ nguyên cách cũ
+  const k3 = X.xuLy([{ k: "dong", t: "你好。Nǐ hǎo. Xin chào." }, { k: "bang", hang: [["大家", "dàjiā", "mọi người"], ["感謝", "gǎnxiè", "cảm ơn, trang trọng hơn 謝謝"]] }], td);
+  thu("bảng 3 cột vẫn là từ vựng như cũ", !k3.muc && k3.cau.length === 1 && k3.tu.length === 2 && k3.tu[1].vi === "cảm ơn, trang trọng hơn 謝謝");
+}
+// 5d. Câu không có bính âm: từ cổ trong từ điển (中的, 的信) không được chen vào câu thường
+for (const [zh, py] of [
+  ["修煉中的考驗。", "xiū liàn zhōng de kǎo yàn"], ["堅定的信仰。", "jiān dìng de xìn yǎng"], ["他的目的的確好。", "tā de mù dì dí què hǎo"],
+  ["不再執著。", "bù zài zhí zhuó"], ["為他人犧牲。", "wèi tā rén xī shēng"], ["只為自己。", "zhǐ wèi zì jǐ"], ["我認為他好。", "wǒ rèn wéi tā hǎo"], ["成為大家。", "chéng wéi dà jiā"],
+  ["得到大法。", "dé dào dà fǎ"], ["我看得到。", "wǒ kàn de dào"],
+  ["大家好。", "dà jiā hǎo"], ["那個很便宜。", "nà ge hěn pián yi"], ["他在那裡。", "tā zài nà lǐ"], ["那些人那樣好。", "nà xiē rén nà yàng hǎo"]]) {
+  const ra = X.xuLy(X.docChu(zh), td).cau[0].chu.map(x => x[1]).filter(Boolean).join(" ");
+  thu(zh + " đọc " + py + (ra === py ? "" : " (đang ra " + ra + ")"), ra === py);
+}
+
 // 6. Dấu phiên bản trong app/index.html phải khớp các file phần quản lý, không thì iPad dùng bản cũ đang giữ trong bộ nhớ đệm
 {
   const { createHash } = await import("crypto");
