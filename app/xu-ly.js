@@ -479,6 +479,34 @@ function tachBai(khoi) {
   return { cau: cauRa, tu: tu, bao: bao };
 }
 
+/* ---------- cách đọc chỉ Trung Quốc có, từ điển Đài Loan không có (垃 lā, 圾 jī): bính âm trong file viết vậy là đúng, không phải viết nhầm.
+   Rút từ dữ liệu Unihan 16.0 của Unicode (kMandarin, kHanyuPinlu, kXHC1983, kTGHZ2013), không ghi thanh, v = ü ---------- */
+var DOC_TQ = {};
+"㓦bai 㕷hua 㖪huo 㭘ge 㲯ran 万wan 么me/ma 乣jiu 仡ge 价jia 似shi 伽ga 佁yi 佝gou 佴nai 俇guang 俶ti 偢qiao 偲cai 傖chen 僂lv 價jie 僿sai 儜ning 儿r/er 兒r 冼xian 凊qing 凵qian 划huai 券xuan 剋kei 剖po 剿chao 劃huai 勑chi 匼ke 卜bo 厂chang/an 厎di 厓ya 厜zui 参can/shen/cen 吁yu 吋ying 听ting 吱zi 吶ne 呎ying 呔dai 呫tie 呲zi 呵a/ke 呶nu 呷ga 咀zui 咋za 咖ga 咼guo 哩ying 哪ne/nai 哱bo 哷lie 哼hng 唇chun 唔n/ng 唫jin 唬xia 啀ai 啁zhao 啜chuai 啢ying 喎wai 喲yo 嗀hu 嗍suo 嗨hei 嗯n/ng 嗲dia 嘚dei 嘸fu/m 噢o 囋za 囝nan 囷qun 圌chuan 圩xu 坏huai/pi 坷jiong 垃la 垸yuan 埒lie 堆zui 堐ya 堡bu 塔da 墆zhi 壑he 夯ben 夾ga 奰bi 妎hai 妳nai 姺shen 娭ai 婐wo 婑rui 媐yi 媞shi 孖ma 宁ning 家jie 尢you 尿sui 屹ge 岈ya 岝zuo 峙shi 崖ya 崤xiao 崴wai 嵷song 嶠qiao 已si 巷hang 市fu 帗bo 帴san 广guang/an 廞xin 彉guo 彊jiang 忒tui/tei 怐ju 怙tie 怬xi 恁nen 恔jiao 悁yuan 悝li 愓dang 慴she 憁cong 戌qu 戛ga 扎za 扞gan 扢gu 抹ma 拆ca 拎lin 拚pin 挐na 挼rua/ruo 掫zhou 掱pa 揊pi 揲die 摑guai 摲chan 摴chu 撏xian 撖han 撾wo 擉chuo 擘bai 擭wo 攣luan 斮cuo 无mo 暠hao 曝bao 朘zui 末me 朮shu 朹gui 朾cheng 柁tuo 柈ban 柜gui 柞zha 栝kuo 栟ben 栵lie 核hu 桲po 梡hun 梢sao 梣qin 棓bei 棱ling 棽chen 楎hui 楖zhi 楗jian 楯dun 楱zou 楷jie 榜peng 槭qi 樅zong 樗chu 橈rao 橑liao 橙chen 檜hui 櫛zhi 櫟yue 欥yi 欭yi 欹qi 殖shi 殜die 殟wen 殽xiao 毣mu 氉sao 氿jiu 汏da 汸fang 沌zhuan 沓da 沕mi 沷fa 泙ping 泜zhi 泬jue 洟ti 派pa 浚xun 浬hai 涌chong 涴yuan 淆xiao 渢fan 湞cheng 湫qiu 溈wei 溚ta 溰ai 溱qin 滀xu 漦chi 漷huo 潀cong 潏yu 潚su 潬shan 澠mian 澮hui 濞bi 濬xun 瀄zhi 烋xiu 烕mie 焌qu 焞tun 焯chao 燂tan 爿pan 牁ke 牟mu 犉chun 犦bo 犮ba 犵ge 犿huan 獏mo 玢fen 珩hang 琊ya 琢zuo 瑊jian 瑱zhen 瓿bu 甽zhen 畷zhui 畽tun 疒ne 疧qi 疸da 痁shan 痃xuan 痡fu 痳ma 痶tian 瘈chi 瘧yao 癹ba 皀ji 皽zhao 盟ming 盳wang 睃suo 睄shao 睥pi 瞤run 矱yue 矼gang 砉hua/xu 硪wo 碌liu 碡zhou 磈wei 磏qian 禔zhi 禫dan 种zhong 稜ling 穈mei 穜zhong 竘qu 笅jiao 笐hang 笮zuo 笴gan 筈kuo 筊xiao 筠jun 筴jia 箄bi 箐qing 篸can 簬lu 籺he 粘zhan 糝shen 系ji 絎hang 絻mian 綅qin 緝ji 縝chen 縰xi 縳juan 纕rang 纚li/xi 罞mao 羰tang 翨chi 耏nai 聒guo 肮ang 育yo 胉bo 胣chi 胳ga 脀cheng 脧juan 腊la 舡chuan 舺xia 艟chong 艴bo 芏du 芒wang 芣fu 芥gai 芫yan 芺ao 苕shao 苣qu 苧ning 茜xi 荂fu 菹zu 萴ce 萷xiao 葅zu 葰suo 蓂mi 蓫chu 蓲qiu 蓿xu 蔈piao 蔓wan 蕁qian 蕃bo 蕹weng 薁ao 藃xiao 藍la 蘉meng 蘪mei 虹jiang 蚵he 蛣qi 蛬qiong 蜄shen 蜡la 蜼wei 蝆yang 蝎xie 蝐mao 蝡ru 蝤you 蝸wo 螲zhi 蟫yin 蟯nao 蠠min 蠰nang 蠼qu 行heng 袜wa 袷qia 褚zhu 襂sen 襆fu 襢tan 覘chan 覛mi 詄die 詶zhou 誃yi 誒ei 諕hao 謅zhou 謔xue 謚shi 謞he 譕wu 譨nang 讘nie 豸zhai 赶gan 趠chuo 跕dian 踔chuo 蹊qi 蹍nian 蹴jiu 躦cuo 輘leng 轇jiao 轉zhuai 辴chan 迫pai 适shi 逤suo 那nai/ne 邳pi 郗xi 鄚mao 鄩xun 鄫zeng 酘dou 醊zhui 醱fa 釃shai/shi 釿jin 鈆qian 鈒sa 鉈shi 鉭tan 鉿jia 鋙yu 錁guo 鍩tian 鍶song 鎝da 鐔xin 鐭yu 閡ai 陂bei 隃shu 隄di 隗kui 隶li 隼sun 雺wu 霢mai 霰san 鞈ge 鞙xuan 鞪mu 頜he 頵yun 飂liu 饡zan 駍pei 駴hai 驃biao 驟zhou 骲bao 骳bei 髂qia 鬄di 鬌tuo 鬵qin 魄bo 魭yuan 鮆ci 鮨yi 鯈tiao 鯽zei 鰂zei 鰜qian 鰫yong 鳽jian 鴐ge 鵧pi 鶤kun 鸔bu 黦yue 黭yan 黮dan 黽mian 齜chai 齹ci"
+  .split(" ").forEach(function (x) { var c = Array.from(x)[0]; DOC_TQ[c] = x.slice(c.length).split("/"); });
+// bính âm này có chắc là viết nhầm không: cả hai nơi đều không đọc chữ c như thế ("zhèr" cho 這 thì vẫn là zhè)
+function docNham(c, py, cacAm) {
+  var s = boDau(py).s, le = s.replace(/r$/, "");
+  return (DOC_TQ[c] || []).indexOf(s) < 0 && !(le !== s && cacAm.some(function (z) { return tachZy(z).s === le; }));
+}
+// thay bính âm của chữ thứ vi trong dãy âm tiết của câu (兒 đọc dính "r" có khi không đứng riêng trong dãy), giữ chữ hoa đầu câu
+function thayPy(ds, chu, vi, py) {
+  var co = function (x) { return x[1]; }, het = chu.filter(co).length === ds.length, k = chu.slice(0, vi).filter(function (x) { return x[1] && (het || x[1] !== "r"); }).length;
+  var cu = (ds[k] || "").charAt(0);
+  ds = ds.slice(); ds[k] = cu !== cu.toLowerCase() ? py.charAt(0).toUpperCase() + py.slice(1) : py; return ds;
+}
+// anh chọn cách đọc zy cho chữ của câu hỏi d. Chữ máy đã sửa vì file viết nhầm thì bính âm đi theo; bính âm của file thì giữ nguyên
+function chonAm(m, d, zy) {
+  var o = m.chu[d.vi_tri]; o[2] = zy;
+  if (m.py_may) { o[1] = zyRaPy(zy) || o[1]; m.py = m.chu.filter(function (x) { return x[1]; }).map(function (x) { return x[1]; }).join(" "); }
+  else if (d.sua) { o[1] = zy === pyRaZy(d.py_thay) ? d.py_thay : zyRaPy(zy) || o[1]; m.py = thayPy(m.py.split(" "), m.chu, d.vi_tri, o[1]).join(" "); }
+}
+// báo một dòng: những chữ máy đã sửa bính âm theo chữ Hán
+function baoSua(duyet) {
+  var ds = []; duyet.forEach(function (d) { var x = d.chu + " " + d.py_thay + " → " + d.sua; if (d.sua && ds.indexOf(x) < 0) ds.push(x); });
+  return ds.length ? ["Bính âm trong file viết nhầm, máy sửa theo chữ Hán: " + ds.slice(0, 8).join(" · ") + (ds.length > 8 ? " …" : "") + ". Muốn giữ như file thì chọn lại ở \"Chữ cần xem lại\"."] : [];
+}
+
 /* ---------- 3. điền chú âm Đài Loan, bính âm, danh sách thầy duyệt ---------- */
 // chọn âm cho từng chữ của một câu; tra từ dài nhất trước
 function dienAm(muc, td) {
@@ -501,14 +529,17 @@ function dienAm(muc, td) {
     if (tp) tp.am.slice().reverse().forEach(function (r) { cacAm = [r].concat(cacAm.filter(function (x) { return x !== r; })); });
     var canh = !tp && !pyThay ? amTheoCanh(c, i ? chu[i - 1][0] : "", chu.slice(i + 1, i + 3).map(function (x) { return x[0]; }).join("")) : "";
     if (canh) cacAm = [canh].concat(cacAm.filter(function (x) { return x !== canh; }));
-    var chon = null, can = false;
+    var chon = null, can = false, sua = "";
     if (pyThay && pyThay !== "r") {
       var b = boDau(pyThay), khop = cacAm.filter(function (z) { return tachZy(z).s === b.s; });
       chon = khop.filter(function (z) { return tachZy(z).t === b.t; })[0] || khop[0] || null;
       // thanh khác bính âm thầy viết (trừ 一 不 biến thanh và thanh nhẹ): sách Đài Loan đọc khác, ghi lại để thầy biết
       if (chon && tachZy(chon).t !== b.t && b.t !== 5 && c !== "一" && c !== "不")
         duyet.push({ chu: c, vi_tri: i, ly_do: "khac_thanh", py_thay: pyThay, zy: chon, tu: tp && tp.w });
-      if (!chon && cacAm.length) { chon = cacAm[0]; duyet.push({ chu: c, vi_tri: i, ly_do: "lech", py_thay: pyThay, zy: chon, chon: cacAm, tu: tp && tp.w }); }
+      if (!chon && cacAm.length) {
+        chon = cacAm[0]; if (!muc.chu && docNham(c, pyThay, cacAm)) sua = zyRaPy(chon);
+        duyet.push({ chu: c, vi_tri: i, ly_do: "lech", py_thay: pyThay, zy: chon, chon: cacAm, tu: tp && tp.w, sua: sua || undefined });
+      }
       if (!chon) chon = ZYB[b.s] ? (b.t === 5 ? "˙" : "") + ZYB[b.s] + (b.t > 1 && b.t < 5 ? " ˊˇˋ".charAt(b.t - 1) : "") : "";
     } else if (pyThay === "r") {
       chon = "ㄦ";
@@ -522,7 +553,7 @@ function dienAm(muc, td) {
       if (can) duyet.push({ chu: c, vi_tri: i, ly_do: "nhieu_am", zy: chon, chon: tp ? amTu : td.C[c], tu: tp && tp.w });
       if (!cacAm.length) duyet.push({ chu: c, vi_tri: i, ly_do: "khong_co", zy: "" });
     }
-    chu[i] = [c, pyThay || zyRaPy(chon), chon];
+    chu[i] = [c, sua || pyThay || zyRaPy(chon), chon];
   });
   // bính âm trong file viết cho một câu khác (thừa hay thiếu chữ nên lệch cả hàng): bỏ, điền lại theo chữ Hán
   var lech = duyet.filter(function (d) { return d.ly_do === "lech"; }).length;
@@ -761,7 +792,7 @@ function xuLy(khoi, td) {
   var kq = lamPhanBai(bai, td);
   if (kq.gian.length) bai.bao.push(baoGian(kq.gian));
   if (kq.lech.length) bai.bao.push("Bính âm trong file không khớp chữ Hán ở " + kq.lech.length + " câu, máy điền lại theo chữ Hán: " + kq.lech.slice(0, 3).join(" · ") + (kq.lech.length > 3 ? " …" : ""));
-  return { cau: kq.cau, tu: kq.tu, duyet: kq.duyet, bao: bai.bao };
+  return { cau: kq.cau, tu: kq.tu, duyet: kq.duyet, bao: bai.bao.concat(baoSua(kq.duyet)) };
 }
 function baoGian(gian) { return "Có chữ giản thể: " + gian.join(" ") + ". Anh xem lại file gốc."; }
 function lamPhanBai(bai, td) {
@@ -772,7 +803,8 @@ function lamPhanBai(bai, td) {
       duyetDoi(m).concat(r.duyet).forEach(function (d) { d.phan = phan; d.muc = k; d.cau = m.zh; duyet.push(d); });
       for (var c of m.zh) if (!td.G && GIAN_THE.indexOf(c) >= 0 && gian.indexOf(c) < 0) gian.push(c);
       var du = duPy(m.py, r); if (r.boPy) lech.push(m.zh);
-      return { zh: m.zh, py: du ? m.py.join(" ") : r.chu.filter(function (x) { return x[1]; }).map(function (x) { return x[1]; }).join(" "),
+      var pyFile = du ? m.py : []; if (du) r.duyet.forEach(function (d) { if (d.sua) pyFile = thayPy(pyFile, r.chu, d.vi_tri, d.sua); });
+      return { zh: m.zh, py: du ? pyFile.join(" ") : r.chu.filter(function (x) { return x[1]; }).map(function (x) { return x[1]; }).join(" "),
                vi: m.vi, vi_may: !m.vi || undefined, py_may: !du || undefined, chu: r.chu, _gian: m._gian };
     });
   }
@@ -791,7 +823,7 @@ function xuLyThe(bai, td) {
   khac.duyet.forEach(function (d) { d.muc += n; }); kq.tu = kq.tu.concat(khac.tu); kq.duyet = kq.duyet.concat(khac.duyet);
   kq.cau.concat(kq.tu).forEach(function (m) { for (var c of m.zh) if (!td.G && GIAN_THE.indexOf(c) >= 0 && gian.indexOf(c) < 0) gian.push(c); });
   if (gian.length) bai.bao.push(baoGian(gian));
-  kq.bao = bai.bao; return kq;
+  kq.bao = bai.bao.concat(baoSua(kq.duyet)); return kq;
 }
 
 /* ---------- 4. file lạ: AI xếp thành thẻ, máy đếm lại chữ Hán để bắt chỗ AI làm rơi ---------- */
@@ -961,6 +993,6 @@ function suaThe(bai, m, phanMoi, td) {
 
 var API = { TuDien: TuDien, docDocx: docDocx, docChu: docChu, tachBai: tachBai, dienAm: dienAm, xuLy: xuLy,
             boDau: boDau, tachZy: tachZy, zyRaPy: zyRaPy, pyRaZy: pyRaZy, datDau: datDau, layBinhAm: layBinhAm, tachAmTiet: tachAmTiet,
-            demHan: demHan, hanCua: hanCua, chiaKhuc: chiaKhuc, soHan: soHan, khopThe: khopThe, napGianPhon: napGianPhon, chonChu: chonChu, gopBai: gopBai, loaiFile: loaiFile, docPdf: docPdf, bangPdf: bangPdf, xepAi: xepAi, suaThe: suaThe };
+            demHan: demHan, hanCua: hanCua, chiaKhuc: chiaKhuc, soHan: soHan, khopThe: khopThe, napGianPhon: napGianPhon, chonChu: chonChu, chonAm: chonAm, gopBai: gopBai, loaiFile: loaiFile, docPdf: docPdf, bangPdf: bangPdf, xepAi: xepAi, suaThe: suaThe };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else goc.TAPDOC_XL = API;
 })(typeof window !== "undefined" ? window : globalThis);
