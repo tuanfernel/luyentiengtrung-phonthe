@@ -194,6 +194,19 @@ for (const [zh, py] of [
   // bính âm trong file viết cho câu khác: báo một lần, không hỏi từng chữ
   const g5 = bang([["Rẽ phải", "到第一个红绿灯就往右拐，走路大概五分钟就到。", "Dào dì yí ge shízì lùkǒu jiù wǎng yòu guǎi, zǒulù dàgài wǔ fēnzhōng jiù dào."], ["Mệt", "今天我的工作很忙。", "Jīntiān wǒ de gōngzuò hěn lèi."]]);
   thu("bính âm lệch cả câu: máy điền lại, báo một dòng; lệch một chữ thì vẫn hỏi", g5.duyet.filter(d => d.ly_do === "lech").length === 1 && g5.cau[0].py_may && g5.bao.some(b => /bính âm.*không khớp/i.test(b) && /紅綠燈/.test(b)));
+  // bính âm viết nhầm hẳn sang chữ khác (忙 mà ghi lèi): sửa theo chữ Hán, báo lại, vẫn cho chọn về như file
+  thu("忙 ghi nhầm lèi: bính âm sửa thành máng theo chữ Hán (" + g5.cau[1].py + ")", g5.cau[1].py === "Jīn tiān wǒ de gōng zuò hěn máng" && g5.cau[1].chu[7].join() === "忙,máng,ㄇㄤˊ" && !g5.cau[1].py_may);
+  thu("có báo một dòng nói rõ đã sửa chữ nào", g5.bao.some(b => /忙 lèi → máng/.test(b)));
+  const g6 = bang([["Rác", "这里有垃圾。", "Zhèlǐ yǒu lājī."], ["Bận", "忙吗？", "Lèi ma?"], ["Đi đâu", "你去哪儿很忙？", "Nǐ qù nǎr hěn lèi?"]]);
+  thu("垃圾 đọc lājī (cách đọc của Trung Quốc) thì giữ như file, chú âm theo Đài Loan", g6.cau[0].py === "Zhè lǐ yǒu lā jī" && g6.cau[0].chu[3][2] === "ㄌㄜˋ" && !g6.duyet.some(d => d.sua && /[垃圾]/.test(d.chu)));
+  thu("sửa bính âm giữ chữ hoa đầu câu; câu có nǎr sửa đúng chỗ (" + g6.cau.slice(1).map(c => c.py).join(" | ") + ")", g6.cau.slice(1).map(c => c.py).join("|") === "Máng ma|Nǐ qù nǎ r hěn máng");
+  if (X.chonAm) {
+    const d = g6.duyet.find(d => d.sua && d.muc === 2), m = JSON.parse(JSON.stringify(g6.cau[2]));
+    X.chonAm(m, d, X.pyRaZy("lèi")); const ve = m.py + "," + m.chu[d.vi_tri][2]; X.chonAm(m, d, "ㄇㄤˊ");
+    thu("chọn lại như file rồi chọn theo chữ Hán: bính âm và chú âm đi cùng nhau", ve === "Nǐ qù nǎ r hěn lèi,ㄌㄟˋ" && m.py === "Nǐ qù nǎ r hěn máng" && m.chu[d.vi_tri][1] === "máng");
+    const l = g6.duyet.find(d => d.ly_do === "lech" && d.muc === 0), n = JSON.parse(JSON.stringify(g6.cau[0])); X.chonAm(n, l, X.pyRaZy(l.py_thay));
+    thu("垃圾: đổi chú âm thì bính âm trong file không bị đụng", n.py === "Zhè lǐ yǒu lā jī");
+  } else thu("có hàm chọn lại cách đọc", false);
   // không có bính âm: chữ 发 đứng riêng không biết là 發 hay 髮
   const g2 = X.xuLy(X.docChu("妈妈说他要发。\n你们学习汉语吗？"), tg), h2 = doi(g2);
   thu("chữ chưa chắc thì vào danh sách xem lại, có cả hai chữ để chọn", h2.length === 1 && h2[0].goc === "发" && h2[0].chon.slice(0, 2).join("") === "發髮" && g2.cau[0].zh === "媽媽說他要發。");

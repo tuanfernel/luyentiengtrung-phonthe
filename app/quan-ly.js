@@ -791,6 +791,7 @@ function lyDo(d) {
   var c = '<span class="zhc">' + esc(d.chu) + "</span>";
   if (d.ly_do === "doi_chu") return 'File viết chữ giản thể <span class="zhc">' + esc(d.goc) + "</span>, máy đổi thành " + c + ". Chữ phồn thể nào đúng ở câu này?";
   if (d.ly_do === "khac_thanh") return "Anh viết <b>" + esc(d.py_thay) + "</b>, sách Đài Loan đọc <b>" + esc(X.zyRaPy(d.zy)) + "</b>. Chú âm lấy theo cách nào?";
+  if (d.sua) return "File ghi <b>" + esc(d.py_thay) + "</b> nhưng chữ " + c + " đọc là <b>" + esc(d.sua) + "</b>. Máy đã sửa theo chữ Hán.";
   if (d.ly_do === "lech") return "Anh viết <b>" + esc(d.py_thay) + "</b>, từ điển Đài Loan không có cách đọc này cho chữ " + c + ". Anh chọn giúp em.";
   if (d.ly_do === "khong_co") return "Từ điển Đài Loan không có chữ " + c + ", máy chưa điền được chú âm.";
   return "Chữ " + c + (d.tu ? " trong từ " + esc(d.tu) : "") + " có " + d.chon.length + " cách đọc, máy chọn <b>" + esc(X.zyRaPy(d.zy)) + "</b>.";
@@ -799,7 +800,7 @@ function cachChon(d) {
   var ra = [];
   function them(zy, nhan) { if (zy && !ra.some(function (x) { return x.zy === zy; })) ra.push({ zy: zy, nhan: nhan }); }
   if (d.ly_do === "khac_thanh") { them(d.zy, "sách Đài Loan"); them(X.pyRaZy(d.py_thay), "như anh viết"); }
-  else if (d.ly_do === "lech") { (d.chon || []).forEach(function (z) { them(z, X.zyRaPy(z)); }); them(X.pyRaZy(d.py_thay), "như anh viết"); }
+  else if (d.ly_do === "lech") { (d.chon || []).forEach(function (z) { them(z, X.zyRaPy(z)); }); them(X.pyRaZy(d.py_thay), d.sua ? d.py_thay + " (như file)" : "như anh viết"); }
   else (d.chon || []).forEach(function (z) { them(z, X.zyRaPy(z)); });
   return ra;
 }
@@ -865,9 +866,7 @@ function manXem() {
       bt.onclick = function () {
         var zy = bt.dataset.zy;
         d._nhom.forEach(function (dd) {
-          var m = mucCua(dd);
-          m.chu[dd.vi_tri][2] = zy;
-          if (m.py_may) { m.chu[dd.vi_tri][1] = X.zyRaPy(zy) || m.chu[dd.vi_tri][1]; m.py = m.chu.filter(function (x) { return x[1]; }).map(function (x) { return x[1]; }).join(" "); }
+          X.chonAm(mucCua(dd), dd, zy);
         });
         el.querySelectorAll(".chon-am button").forEach(function (x) { x.classList.toggle("da", x === bt); });
       };
