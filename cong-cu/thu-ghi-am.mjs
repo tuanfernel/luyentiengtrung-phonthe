@@ -19,7 +19,7 @@ const KHO = {
 };
 const env = { KHO };
 const goi = async (M, duong, than, { ve, ck, h, ip } = {}) => {
-  const laBytes = than instanceof Uint8Array;
+  const laBytes = than instanceof Uint8Array || than instanceof FormData;
   const req = new Request("https://x/api/" + duong, { method: M, headers: { ...(than && !laBytes ? { "content-type": "application/json" } : {}), ...(ve ? { "x-quan-ly": ve } : {}), ...(ck ? { cookie: ck } : {}), "cf-connecting-ip": ip || "1.1.1.1", ...h }, body: than ? (laBytes ? than : JSON.stringify(than)) : undefined });
   const r = await onRequest({ request: req, env, params: { duong: duong.split("/") } });
   const loai = r.headers.get("content-type") || "", buf = await r.arrayBuffer();
@@ -109,6 +109,55 @@ await goi("PUT", "ghi/b1", mp3(300), { ck: ckMinh, h: { "x-giay": "5" } });
 r = await goi("DELETE", "ghi/b1", null, { ck: ckLan });
 r = await goi("GET", "lop/b1", null, { ck: ckLan });
 dung("Lan tự xoá bài của mình, bài Minh còn", r.d.ds.find(x => x.id === lan.id).ghi === null && r.d.ds.find(x => x.id === minh.id).ghi !== null, r.d);
+
+// ----- thầy góp ý (Minh đang có bài ở b1) -----
+const gopY = (o, x) => { const f = new FormData(); if (o.chu != null) f.set("chu", o.chu); if (o.am) { f.set("am", new Blob([o.am], { type: "audio/mpeg" }), "g.mp3"); f.set("giay", String(o.giay)); } f.set("bai", String(o.bai || 0)); return goi("POST", "gop-y/b1/" + (o.cho || minh.id), f, x); };
+const cuaMinh = async ck => (await goi("GET", "lop/b1", null, { ck })).d.ds.find(x => x.id === minh.id);
+const baiMinh = (await cuaMinh(ckMinh)).ghi.t;
+r = await gopY({ chu: "x", bai: baiMinh }, {});
+dung("không có thẻ thì không góp ý được", r.st === 401, r);
+r = await gopY({ chu: "x", bai: baiMinh }, { ck: ckLan });
+dung("học viên không góp ý được", r.st === 403, r);
+r = await gopY({ chu: "x", bai: baiMinh }, { ve });
+dung("quản lý không có thẻ thầy thì không góp ý được", r.st === 401, r);
+r = await gopY({ chu: "  ", bai: baiMinh }, { ck: ckThay });
+dung("góp ý trống thì báo", r.st === 400, r);
+r = await gopY({ chu: "x", bai: 1, cho: lan.id }, { ck: ckThay });
+dung("người chưa nộp bài thì không góp ý được", r.st === 404, r);
+r = await gopY({ am: new TextEncoder().encode("<html>khong phai tieng</html>"), giay: 3, bai: baiMinh }, { ck: ckThay });
+dung("góp ý bằng file không phải tiếng thì từ chối", r.st === 400, r);
+r = await gopY({ chu: " Câu 3 chú ý thanh 4.\nĐọc <b>chậm</b> hơn. ", bai: baiMinh }, { ck: ckThay });
+const gy1 = r.d && r.d.gy;
+dung("thầy góp ý bằng chữ, giữ nguyên chỗ xuống dòng", r.st === 200 && gy1.chu === "Câu 3 chú ý thanh 4.\nĐọc <b>chậm</b> hơn." && gy1.giay === 0 && gy1.bai === baiMinh, r);
+await new Promise(x => setTimeout(x, 5));
+r = await gopY({ chu: "Nghe thầy đọc mẫu", am: mp3(600), giay: 12.3, bai: baiMinh }, { ck: ckThay });
+const gy2 = r.d && r.d.gy;
+dung("thầy góp ý bằng giọng nói kèm chữ", r.st === 200 && gy2.giay === 12 && gy2.t > gy1.t, r);
+r = await cuaMinh(ckLan);
+dung("cả lớp thấy góp ý, đúng thứ tự, có tên thầy, bài ghi vẫn đúng", r.ghi.t === baiMinh && r.gy.length === 2 && r.gy[0].chu === gy1.chu && r.gy[1].giay === 12 && r.gy[0].ten === "Thầy Hoà" && !r.gy[0].cua, r);
+r = await cuaMinh(ckThay);
+dung("thầy biết góp ý nào của mình", r.gy.every(x => x.cua === true), r);
+r = await goi("GET", "lop/b1", null, { ck: ckLan });
+dung("góp ý không lộ mã, khoá của thầy", !JSON.stringify(r.d).includes(thay.ma) && !JSON.stringify(r.d).includes(thay.khoa), r.d);
+const dgGy = "ghi/b1/" + minh.id + "/g" + gy2.t;
+r = await goi("GET", dgGy, null, { ck: ckLan });
+dung("cả lớp nghe được góp ý", r.st === 200 && r.buf.byteLength === 600, r.st);
+dung("người ngoài không nghe được góp ý", (await goi("GET", dgGy)).st === 401);
+await goi("PUT", "ghi/b1", mp3(310), { ck: ckMinh, h: { "x-giay": "6" } });
+r = await cuaMinh(ckMinh);
+dung("học viên nộp bài mới: góp ý cũ còn nguyên cả tiếng, ghi rõ là của bài trước", r.gy.length === 2 && r.gy.every(x => x.bai !== r.ghi.t) && (await goi("GET", dgGy, null, { ck: ckMinh })).st === 200, r);
+r = await goi("DELETE", "gop-y/b1/" + minh.id + "/" + gy2.t, null, { ck: ckMinh });
+dung("học viên không xoá được góp ý của thầy", r.st === 403 && (await cuaMinh(ckMinh)).gy.length === 2, r);
+const thay2 = (await taoThe("Cô Mai", "thay")).the, ckThay2 = (await goi("POST", "vao", { ma: thay2.ma })).ck;
+r = await goi("DELETE", "gop-y/b1/" + minh.id + "/" + gy2.t, null, { ck: ckThay2 });
+dung("thầy cô khác không xoá được góp ý của nhau", r.st === 403, r);
+r = await goi("DELETE", "gop-y/b1/" + minh.id + "/" + gy2.t, null, { ck: ckThay });
+dung("thầy xoá góp ý của mình, xoá cả tiếng", r.st === 200 && (await cuaMinh(ckMinh)).gy.length === 1 && (await goi("GET", dgGy, null, { ck: ckMinh })).st === 404, r);
+await gopY({ am: mp3(200), giay: 4, bai: baiMinh }, { ck: ckThay });
+await goi("DELETE", "ghi/b1", null, { ck: ckMinh });
+r = await cuaMinh(ckMinh);
+dung("học viên xoá bài mình: góp ý của thầy còn", r.ghi === null && r.gy.length === 2 && r.gy[1].giay === 4 && [...kho.keys()].some(k => k.startsWith("tg:b1:" + minh.id + ":g")), r);
+await goi("PUT", "ghi/b1", mp3(300), { ck: ckMinh, h: { "x-giay": "5" } });
 
 // ----- đổi link, xoá thẻ, xoá buổi -----
 r = await goi("POST", "the/" + lan.id, { doi: true }, { ve });

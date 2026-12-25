@@ -15,6 +15,9 @@
 //   mathe:<ma> mã 6 số -> id; may:<id> số máy đã nhận thẻ; saithe:<ip> số lần nhập sai mã
 //   ghi:<buổi>:<id>      bài ghi đang có của người đó, metadata {t, giay}
 //   tg:<buổi>:<id>:<t>   file tiếng của bài ghi đó
+//   ghi:<buổi>:<id>:g<t> một góp ý của thầy cho người đó (JSON {cua, chu}), metadata {t, giay (0 là không có tiếng), bai, ten}
+//                        nằm chung đầu "ghi:<buổi>:" với bài ghi để mở cột lớp chỉ tốn một lần liệt kê kho
+//   tg:<buổi>:<id>:g<t>  file tiếng của góp ý đó
 
 const VE_NGAN = 12 * 3600, VE_DAI = 180 * 86400;  // vé đăng nhập: 12 giờ, hoặc 180 ngày nếu "nhớ trên máy"
 const SAI_TOI_DA = 5, KHOA_PHUT = 15;
@@ -197,11 +200,35 @@ async function vaoThe(req, env) {
 }
 async function lopBuoi(req, env, buoi, toi) {
   const [the, ghi] = await Promise.all([dsThe(env), lietKe(env, "ghi:" + buoi + ":")]);
-  const co = {}; for (const k of ghi) co[k.name.split(":")[2]] = k.metadata;
-  const ds = the.filter(t => t.vai !== "thay").map(t => ({ ...lo(t), ghi: co[t.id] || null }));
+  const co = {}, gy = {};
+  await Promise.all(ghi.map(async k => {
+    const [, , id, g] = k.name.split(":");
+    if (!g) { co[id] = k.metadata; return; }
+    const v = JSON.parse(await env.KHO.get(k.name) || "null");
+    if (v) (gy[id] = gy[id] || []).push(loGopY(k.metadata, v, toi));
+  }));
+  const ds = the.filter(t => t.vai !== "thay").map(t => ({ ...lo(t), ghi: co[t.id] || null, gy: (gy[t.id] || []).sort((a, b) => a.t - b.t) }));
   // quản lý không có thẻ: thẻ <audio> không gửi được vé, nên đưa vé qua cookie chỉ dùng cho đường nghe
   return json({ toi: toi ? lo(toi) : null, ds }, 200, toi ? {} : { "set-cookie": datCookie(req, "nghe", req.headers.get("x-quan-ly"), null, "/api/ghi") });
 }
+/* góp ý của thầy: chữ, tiếng, hoặc cả hai. Cả lớp cùng thấy. bai = lúc nộp của bài thầy đã nghe, để biết góp ý nói về bài nào */
+const GOP_Y_CHU = 2000, GOP_Y_TIENG = 6 * 1024 * 1024;
+const loGopY = (m, v, toi) => ({ t: m.t, giay: m.giay, bai: m.bai, ten: m.ten, chu: v.chu, cua: !!toi && toi.id === v.cua });
+async function nopGopY(req, env, buoi, id, toi) {
+  const f = await req.formData().catch(() => null), am = f && f.get("am"), chu = String(f && f.get("chu") || "").replace(/\r\n?/g, "\n").trim();
+  if (chu.length > GOP_Y_CHU) return loi("Góp ý dài quá " + GOP_Y_CHU + " chữ. Thầy viết ngắn lại giúp nhé.", 413);
+  const buf = am && typeof am !== "string" ? await am.arrayBuffer() : null;
+  if (!chu && !buf) return loi("Thầy gõ hoặc ghi âm góp ý trước nhé.");
+  if (buf && buf.byteLength > GOP_Y_TIENG) return loi("Góp ý ghi âm dài quá. Thầy ghi ngắn lại giúp nhé.", 413);
+  if (buf && !loaiTieng(new Uint8Array(buf, 0, Math.min(16, buf.byteLength)))) return loi("Bài ghi không đọc được. Thầy ghi lại giúp nhé.");
+  if (await env.KHO.get("ghi:" + buoi + ":" + id) == null) return loi("Bài đọc này vừa bị xoá nên chưa gửi góp ý được.", 404);
+  const m = { t: Date.now(), giay: buf ? Math.max(1, Math.min(GHI_GIAY, Math.round(+f.get("giay")) || 1)) : 0, bai: +f.get("bai") || 0, ten: toi.ten }, v = { cua: toi.id, chu };
+  if (buf) await env.KHO.put("tg:" + buoi + ":" + id + ":g" + m.t, buf);
+  await env.KHO.put("ghi:" + buoi + ":" + id + ":g" + m.t, JSON.stringify(v), { metadata: m });
+  return json({ gy: loGopY(m, v, toi) });
+}
+// chỉ file tiếng của bài đọc, không lấy tiếng góp ý của thầy
+async function tiengBai(env, buoi, id) { return (await lietKe(env, "tg:" + buoi + ":" + id + ":")).map(x => x.name).filter(k => /:\d+$/.test(k)); }
 function loaiTieng(u) {
   if (u[0] === 0xff && (u[1] & 0xe0) === 0xe0 || u[0] === 0x49 && u[1] === 0x44 && u[2] === 0x33) return "audio/mpeg";
   if (u[4] === 0x66 && u[5] === 0x74 && u[6] === 0x79 && u[7] === 0x70) return "audio/mp4";
@@ -210,11 +237,11 @@ function loaiTieng(u) {
   return null;
 }
 async function nopGhi(req, env, buoi, toi) {
-  if (toi.vai === "thay") return loi("Thẻ của thầy chỉ để nghe, không nộp bài đọc.", 403);
+  if (toi.vai === "thay") return loi("Thẻ của thầy để nghe và góp ý, không nộp bài đọc.", 403);
   const buf = await req.arrayBuffer();
   if (buf.byteLength > GHI_TOI_DA) return loi("Bài ghi dài quá. Bạn ghi lại ngắn hơn giúp nhé.", 413);
   if (!loaiTieng(new Uint8Array(buf, 0, Math.min(16, buf.byteLength)))) return loi("Bài ghi không đọc được. Bạn ghi lại giúp nhé.");
-  const k = "ghi:" + buoi + ":" + toi.id, cu = (await lietKe(env, "tg:" + buoi + ":" + toi.id + ":")).map(x => x.name);
+  const k = "ghi:" + buoi + ":" + toi.id, cu = await tiengBai(env, buoi, toi.id);
   const ghi = { t: Date.now(), giay: Math.max(1, Math.min(GHI_GIAY, Math.round(+req.headers.get("x-giay")) || 1)) };
   await env.KHO.put("tg:" + buoi + ":" + toi.id + ":" + ghi.t, buf);
   await env.KHO.put(k, "1", { metadata: ghi });
@@ -376,10 +403,10 @@ export async function onRequest({ request: req, env, params }) {
     if (viec === "vao" && M === "POST") return vaoThe(req, env);
     if (viec === "ra" && M === "POST") return json({ ok: true }, 200, { "set-cookie": datCookie(req, "the", "", 0, "/") });
     if (viec === "toi" && M === "GET") { const t = await docThe(env, cookie(req, "the")); return json({ the: t ? lo(t) : null }); }
-    if ((viec === "lop" || viec === "ghi") && TEN.test(duong[1] || "")) {
+    if ((viec === "lop" || viec === "ghi" || viec === "gop-y") && TEN.test(duong[1] || "")) {
       const buoi = duong[1], toi = await docThe(env, cookie(req, "the"));
       if (viec === "lop" && M === "GET") return toi || await laQuanLy(req, env) ? lopBuoi(req, env, buoi, toi) : loi("Bạn cần nhập mã của mình để vào lớp.", 401);
-      if (viec === "ghi" && M === "GET" && /^[a-z0-9]{8}$/.test(duong[2] || "") && /^\d+$/.test(duong[3] || "")) {
+      if (viec === "ghi" && M === "GET" && /^[a-z0-9]{8}$/.test(duong[2] || "") && /^g?\d+$/.test(duong[3] || "")) {
         if (!toi && !await laQuanLy(new Request(req.url, { headers: { "x-quan-ly": cookie(req, "nghe") } }), env)) return loi("Bạn cần nhập mã của mình để nghe.", 401);
         const buf = await env.KHO.get("tg:" + buoi + ":" + duong[2] + ":" + duong[3], "arrayBuffer");
         if (!buf) return loi("Bài ghi này không còn.", 404);
@@ -389,7 +416,16 @@ export async function onRequest({ request: req, env, params }) {
         if (!toi) return loi("Bạn cần nhập mã của mình trước khi nộp.", 401);
         if (M === "PUT") return nopGhi(req, env, buoi, toi);
         await env.KHO.delete("ghi:" + buoi + ":" + toi.id);
-        await xoaNhieu(env, (await lietKe(env, "tg:" + buoi + ":" + toi.id + ":")).map(x => x.name));
+        await xoaNhieu(env, await tiengBai(env, buoi, toi.id));  // góp ý của thầy vẫn giữ
+        return json({ ok: true });
+      }
+      if (viec === "gop-y" && /^[a-z0-9]{8}$/.test(duong[2] || "") && (M === "POST" && !duong[3] || M === "DELETE" && /^\d+$/.test(duong[3] || ""))) {
+        if (!toi) return loi("Cần thẻ của thầy để góp ý.", 401);
+        if (toi.vai !== "thay") return loi("Chỉ thầy giáo góp ý được.", 403);
+        if (M === "POST") return nopGopY(req, env, buoi, duong[2], toi);
+        const duoi = buoi + ":" + duong[2] + ":g" + duong[3], v = JSON.parse(await env.KHO.get("ghi:" + duoi) || "null");
+        if (v && v.cua !== toi.id) return loi("Góp ý này của người khác.", 403);
+        await xoaNhieu(env, ["ghi:" + duoi, "tg:" + duoi]);
         return json({ ok: true });
       }
     }

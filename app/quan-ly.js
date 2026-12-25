@@ -887,7 +887,7 @@ function veThe2(ds, nhan) {
     '<div class="vt"><label><input type="radio" name="q-vai" value="hv" checked>Học viên</label><label><input type="radio" name="q-vai" value="thay">Thầy giáo</label></div>' +
     '<div class="goi-y">Bấm Chép link rồi gửi riêng cho từng người. Mở link một lần là máy nhớ tên. Máy nào không mở được link thì nhập mã 6 số; bấm vào mã để chép.</div><div class="pp-bao" id="q-bao"></div>' +
     (ds.map(function (t) {
-      return '<div class="the-ten' + (t.vai === "thay" ? " thay" : "") + '" data-id="' + esc(t.id) + '"><span class="tn"><b>' + esc(t.ten) + "</b><small>" + (t.vai === "thay" ? "Thầy giáo, nghe bài cả lớp" : "Học viên") + " · " + (t.may ? "đã mở trên " + t.may + " máy" : "chưa mở link") + '</small></span><button class="ma" title="Bấm để chép mã 6 số">' + esc(maCach(t.ma)) + "</button>" +
+      return '<div class="the-ten' + (t.vai === "thay" ? " thay" : "") + '" data-id="' + esc(t.id) + '"><span class="tn"><b>' + esc(t.ten) + "</b><small>" + (t.vai === "thay" ? "Thầy giáo, góp ý cho cả lớp" : "Học viên") + " · " + (t.may ? "đã mở trên " + t.may + " máy" : "chưa mở link") + '</small></span><button class="ma" title="Bấm để chép mã 6 số">' + esc(maCach(t.ma)) + "</button>" +
         '<span class="nn"><button class="c">Chép link</button><button class="l">Đổi link mới</button><button class="d">Xoá</button></span></div>';
     }).join("") || '<div class="nho" style="padding:18px 0">Chưa có thẻ nào. Gõ tên người đầu tiên rồi bấm Tạo thẻ.</div>'), true, "rong");
   if (nhan) bao($("#q-bao"), nhan, true);

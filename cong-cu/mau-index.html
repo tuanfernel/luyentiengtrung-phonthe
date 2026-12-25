@@ -351,6 +351,26 @@ body.an-vi #bai .vi{display:none}
 .nghe button{width:40px;height:40px;border-radius:50%;border:0;background:var(--son);color:#fff;display:flex;align-items:center;justify-content:center;flex:none;padding:0}
 .nghe svg{width:18px;height:18px}
 .nghe input,#popup .nghe input{flex:1;min-width:0;width:auto;height:28px;margin:0;padding:0;border:0;background:transparent;accent-color:var(--son)}
+.gy{margin-top:9px;background:#eff6ff;border-radius:11px;padding:8px 11px;font-size:14.5px;border-left:3px solid #2563eb}
+.gy .t{font-size:12.5px;color:#1e40af;font-weight:700;display:flex;gap:6px;align-items:center}.gy .t span{overflow-wrap:anywhere}.gy .t em{font-style:normal;font-weight:400;color:var(--mo);margin-left:auto;white-space:nowrap}
+.gy .moi{background:#facc15;color:#422006;border-radius:6px;padding:0 6px;font-size:11.5px;flex:none}
+.gy .chu{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
+.gy .nghe,.soan .nghe{margin-top:5px}.gy .nghe button,.soan .nghe button{background:#2563eb}.gy .nghe input,.soan .nghe input{accent-color:#2563eb}
+.gy .xoa{display:block;margin-left:auto;padding:0;min-height:32px}
+.bg details{margin-top:9px;font-size:13px}.bg summary{color:var(--mo);cursor:pointer;min-height:36px;line-height:36px}.bg details .gy{margin-top:0;margin-bottom:8px}
+.soan{margin-top:9px;border:1px solid #bfd3f7;background:#f8fbff;border-radius:12px;padding:8px}
+.soan textarea{display:block;width:100%;border:0;background:transparent;font:inherit;font-size:16px;line-height:1.45;color:var(--muc);resize:none;field-sizing:content;min-height:52px;max-height:220px;padding:2px 4px;outline:0}
+.soan:focus-within{border-color:#2563eb}
+.soan .h{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
+.soan .h button,.gopy{border:1px solid #bfd3f7;background:#fff;color:#1e40af;font-weight:600;border-radius:10px;min-height:42px;padding:0 13px;font-size:14.5px;display:flex;align-items:center;gap:6px}
+.soan .h .g2{background:#2563eb;border-color:#2563eb;color:#fff}.soan .h button:disabled{opacity:.5}.soan .h svg{width:17px;height:17px}
+.soan .r{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 4px}
+.soan .r .g{font-weight:700;color:#dc2626;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:7px}.soan .r .g:before{content:"";width:9px;height:9px;border-radius:50%;background:#dc2626;animation:nhay 1.2s infinite}
+.soan .song{color:#dc2626;display:flex;justify-content:flex-end;align-items:center;gap:2px;height:26px;flex:1;min-width:0;overflow:hidden}.soan .song i{width:3px;flex:none;border-radius:2px;background:currentColor;opacity:.85}
+.gopy{width:100%;justify-content:center;margin-top:9px}
+#nut-lop{position:relative}#nut-lop .dem{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;border-radius:10px;padding:0 5px;background:#facc15;color:#422006;font-size:12px;font-weight:700;line-height:20px;text-align:center}
+#popup .bo{color:#b91c1c}
+#ghi p .chu-nut{min-height:32px;border:0;display:inline;padding:4px;font-size:13px;color:#b91c1c;font-weight:600}
 .pm{background:var(--giay);border:1px solid var(--vien);border-radius:14px;padding:4px 14px 12px}
 .pm .nghe{font-size:14px}.pm .nghe button{width:48px;height:48px}
 #ghi{position:fixed;left:0;right:0;bottom:0;z-index:22;background:#fff;border-top:3px solid #dc2626;box-shadow:0 -8px 28px rgba(0,0,0,.18);padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
@@ -365,7 +385,7 @@ body.an-vi #bai .vi{display:none}
 #ghi p{max-width:760px;margin:6px auto 0;font-size:13px;color:var(--mo)}
 #ghi.tam{border-color:#f59e0b}#ghi.tam .g{color:#92400e}#ghi.tam .g:before{background:#f59e0b;animation:none}#ghi.tam .song{opacity:.3}
 #ghi.tam #ghi-tam{background:var(--vang);border-color:#f59e0b}
-body.dang-ghi #phat{display:none}
+body.dang-ghi #phat,body.dang-gopy #phat{display:none}
 body.dang-ghi main{padding-bottom:150px}
 body.dang-ghi #lop .lt{opacity:.5;pointer-events:none}
 #popup .otp{letter-spacing:.3em;text-align:center;font-size:28px;font-weight:700;padding:10px;margin-top:12px}
