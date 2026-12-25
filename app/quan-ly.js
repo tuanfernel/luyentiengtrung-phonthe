@@ -885,9 +885,9 @@ function veThe2(ds, nhan) {
   man("Thẻ tên của lớp",
     '<div class="them-the"><input id="q-ten" type="text" maxlength="40" placeholder="Tên hoặc biệt danh" aria-label="Tên hoặc biệt danh"><button id="q-tao">Tạo thẻ</button></div>' +
     '<div class="vt"><label><input type="radio" name="q-vai" value="hv" checked>Học viên</label><label><input type="radio" name="q-vai" value="thay">Thầy giáo</label></div>' +
-    '<div class="goi-y">Bấm Chép link rồi gửi riêng cho từng người (chép sẵn cả link và mã 6 số). Mở link một lần là máy nhớ tên.</div><div class="pp-bao" id="q-bao"></div>' +
+    '<div class="goi-y">Bấm Chép link rồi gửi riêng cho từng người. Mở link một lần là máy nhớ tên. Máy nào không mở được link thì nhập mã 6 số; bấm vào mã để chép.</div><div class="pp-bao" id="q-bao"></div>' +
     (ds.map(function (t) {
-      return '<div class="the-ten' + (t.vai === "thay" ? " thay" : "") + '" data-id="' + esc(t.id) + '"><span class="tn"><b>' + esc(t.ten) + "</b><small>" + (t.vai === "thay" ? "Thầy giáo, nghe bài cả lớp" : "Học viên") + " · " + (t.may ? "đã mở trên " + t.may + " máy" : "chưa mở link") + '</small></span><span class="ma">' + esc(maCach(t.ma)) + "</span>" +
+      return '<div class="the-ten' + (t.vai === "thay" ? " thay" : "") + '" data-id="' + esc(t.id) + '"><span class="tn"><b>' + esc(t.ten) + "</b><small>" + (t.vai === "thay" ? "Thầy giáo, nghe bài cả lớp" : "Học viên") + " · " + (t.may ? "đã mở trên " + t.may + " máy" : "chưa mở link") + '</small></span><button class="ma" title="Bấm để chép mã 6 số">' + esc(maCach(t.ma)) + "</button>" +
         '<span class="nn"><button class="c">Chép link</button><button class="l">Đổi link mới</button><button class="d">Xoá</button></span></div>';
     }).join("") || '<div class="nho" style="padding:18px 0">Chưa có thẻ nào. Gõ tên người đầu tiên rồi bấm Tạo thẻ.</div>'), true, "rong");
   if (nhan) bao($("#q-bao"), nhan, true);
@@ -904,7 +904,9 @@ function veThe2(ds, nhan) {
   $("#q-ten").onkeydown = function (e) { if (e.key === "Enter") tao(); };
   ds.forEach(function (t) {
     var k = CS.querySelector('[data-id="' + t.id + '"]');
-    k.querySelector(".c").onclick = function () { chepLink(t, this); };
+    // chỉ chép đúng link, không kèm chữ nào: có thêm chữ thì dán vào Safari thành tìm kiếm chứ không mở được trang
+    k.querySelector(".c").onclick = function () { chep(linkThe(t), this); };
+    k.querySelector(".ma").onclick = function () { chep(maCach(t.ma), this); };
     k.querySelector(".l").onclick = function () {
       hoiThe("🔑", "Đổi link mới cho " + esc(t.ten) + "?", "Link cũ và mã cũ hết dùng được, mọi máy của " + esc(t.ten) + " phải mở link mới. Bài đã ghi vẫn còn.", "Đổi link mới", function () {
         return goi("the/" + t.id, { method: "POST", headers: { "content-type": "application/json" }, body: '{"doi":true}' }).then(function (r) { return r.json(); }).then(function (d) {
@@ -928,11 +930,14 @@ function hoiThe(hinh, td, chu, nut, lam, ds, doRed) {
   $("#q-khong").onclick = function () { veThe2(ds); };
   $("#q-lam").onclick = function () { var n = this; n.disabled = true; lam().catch(function (e) { n.disabled = false; if (!theHet(e, manThe)) bao($("#q-bao"), esc(e.message)); }); };
 }
-function chepLink(t, nut) {
-  var chu = "Link học riêng của " + t.ten + ": " + linkThe(t) + "\nMã 6 số của " + t.ten + ": " + maCach(t.ma) + " (dùng khi mở app bằng máy hay trình duyệt khác)";
-  var xong = function () { nut.textContent = "Đã chép ✓"; setTimeout(function () { nut.textContent = "Chép link"; }, 2000); };
+function chep(chu, nut) {
+  var cu = nut.dataset.chu || (nut.dataset.chu = nut.textContent);
+  var xong = function () { nut.textContent = "Đã chép ✓"; setTimeout(function () { nut.textContent = cu; }, 2000); };
   // máy không cho chép tự động thì hiện chữ ra ô để bấm giữ chép tay
-  var tay = function () { var o = document.createElement("textarea"); o.readOnly = true; o.rows = 4; o.value = chu; o.style.marginTop = "6px"; nut.closest(".the-ten").appendChild(o); o.focus(); o.select(); };
+  var tay = function () {
+    var the = nut.closest(".the-ten"), o = the.querySelector("textarea") || the.appendChild(document.createElement("textarea"));
+    o.readOnly = true; o.rows = 3; o.value = chu; o.style.marginTop = "6px"; o.focus(); o.select();
+  };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(chu).then(xong, tay); else tay();
 }
 function the() {
