@@ -242,11 +242,11 @@ def tinh_moc(text, moc):
     return t
 
 async def nap(a):
-    lech = []
+    lech, muc = [], None
     if a.json:
         # bài đã được bộ xử lý của app (app/xu-ly.js) tách sẵn: có đủ chữ, bính âm, chú âm Đài Loan, tiếng Việt
         kq = json.load(open(a.json, encoding="utf-8"))
-        cau, tu = kq["cau"], kq["tu"]
+        cau, tu, muc = kq["cau"], kq["tu"], kq.get("muc")
     else:
         path = tai_docx(a.nguon)
         cau, tu = doc_file(path)
@@ -292,6 +292,7 @@ async def nap(a):
             print("  đọc xong", g, p, len(moc), "từ")
     am = {g: v for g, v in am.items() if v}
     buoi = {"ma": a.ma, "ngay": a.ngay, "ghichu": a.ghichu, "nguon": a.nguon, "cau": cau, "tu": tu, "am": am}
+    if muc: buoi["muc"] = muc  # bài có bảng kiểu từ điển: các thẻ
     with open(os.path.join(APP, "data", f"{a.ma}.js"), "w", encoding="utf-8") as f:
         f.write("window.TAPDOC=window.TAPDOC||{};TAPDOC[" + json.dumps(a.ma) + "]=" + json.dumps(buoi, ensure_ascii=False) + ";\n")
     dsf = os.path.join(APP, "data", "danh-sach.json")

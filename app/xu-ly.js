@@ -3,7 +3,8 @@
    1. Đọc file Word (.docx) thành các dòng và các bảng.
    2. Tách ra câu đọc và từ vựng. Mỗi mục có chữ Hán phồn thể (bắt buộc), bính âm, tiếng Việt (có thể thiếu).
       Nhận được các kiểu viết: chữ Hán + bính âm + tiếng Việt dính liền một dòng; mỗi thứ một dòng;
-      cả đoạn chữ Hán rồi cả đoạn bính âm rồi cả đoạn tiếng Việt; từ vựng dạng "同修 tóngxiū: đồng tu"; bảng 3 cột.
+      cả đoạn chữ Hán rồi cả đoạn bính âm rồi cả đoạn tiếng Việt; từ vựng dạng "同修 tóngxiū: đồng tu"; bảng 3 cột;
+      bảng kiểu từ điển (từ, bính âm, nghĩa, câu giải nghĩa, ví dụ): mỗi hàng thành một thẻ như file PDF từ điển.
    3. Điền chú âm theo cách đọc chuẩn Đài Loan (từ điển Bộ Giáo dục Đài Loan), thanh gốc như sách.
       Bính âm của thầy giữ nguyên; thiếu bính âm thì suy từ chú âm. Chữ nhiều cách đọc mà máy phải tự chọn thì đưa vào danh sách thầy duyệt.
    Không dùng thư viện ngoài. */
@@ -77,8 +78,13 @@ function TuDien(txt) {
   var MD = { "了": "˙ㄌㄜ", "著": "˙ㄓㄜ", "得": "˙ㄉㄜ", "還": "ㄏㄞˊ", "都": "ㄉㄡ", "的": "˙ㄉㄜ", "們": "˙ㄇㄣ", "麼": "˙ㄇㄜ", "嗎": "˙ㄇㄚ", "吧": "˙ㄅㄚ", "呢": "˙ㄋㄜ", "啊": "˙ㄚ", "喔": "ㄛ" };
   Object.keys(MD).forEach(function (c) { var r = C[c] || []; C[c] = [MD[c]].concat(r.filter(function (x) { return x !== MD[c]; })); });
   // từ mà cách đọc đầu tiên của từ điển là nghĩa ít gặp (不是 ˙ㄕ là "lỗi lầm"): đưa cách đọc hay dùng trong câu lên trước
-  var MDW = { "不是": "ㄅㄨˋ ㄕˋ" };
+  var MDW = { "不是": "ㄅㄨˋ ㄕˋ", "執著": "ㄓˊ ㄓㄨㄛˊ", "大家": "ㄉㄚˋ ㄐㄧㄚ", "那個": "ㄋㄚˋ ˙ㄍㄜ", "那裡": "ㄋㄚˋ ㄌㄧˇ", "那些": "ㄋㄚˋ ㄒㄧㄝ", "那樣": "ㄋㄚˋ ㄧㄤˋ", "便宜": "ㄆㄧㄢˊ ˙ㄧ" };
   Object.keys(MDW).forEach(function (w) { var r = W[w] || []; W[w] = [MDW[w]].concat(r.filter(function (x) { return x !== MDW[w]; })); });
+  // từ cổ có chữ 的 đọc ㄉㄧˋ, ㄉㄧˊ (中的, 的信) hay chen nhầm vào "修煉中的考驗", "堅定的信仰": không dùng, chỉ giữ từ còn gặp
+  Object.keys(W).forEach(function (w) {
+    var k = w.indexOf("的"); if (k < 0 || w.length > 3 || /目的|標的|鵠的|的確|的士/.test(w)) return;
+    if (W[w].some(function (r) { return r.split(" ")[k] !== "˙ㄉㄜ"; })) delete W[w];
+  });
   return { C: C, W: W, dai: dai };
 }
 
@@ -212,11 +218,41 @@ function laCauViet(x) {
 }
 function laDauMuc(t) { return /^(đoạn|bài|phần|câu)\s*\d+\s*[:.]?$/i.test(t) || /^phần từ vựng/i.test(t) || /^từ vựng\s*:?$/i.test(t); }
 
+/* ---------- bảng kiểu từ điển ---------- */
+// tên cột ở hàng đầu bảng, không phải từ vựng
+var TEN_COT = /^(stt|số|số thứ tự|序號?|編號|生詞|詞語|詞彙|單詞|漢字|中文|繁體(字)?|拼音|注音|越文|越南[文語]|意思|解釋|說明|例句|例|chữ hán|tiếng trung|từ|từ vựng|từ mới|bính âm|phiên âm|pinyin|chú âm|nghĩa|tiếng việt|dịch|dịch nghĩa|nghĩa tiếng việt|giải nghĩa|giải thích|ví dụ|câu ví dụ|ghi chú)$/i;
+var COT_VI_DU = /^(例句|例|ví dụ|câu ví dụ)$/i;
+function coDauViet(x) { return CHU_VIET.test(String(x || "").normalize("NFD")); }
+function donVi(x) {  // dọn nghĩa tiếng Việt: "(Tâm lo lắng.)" -> "Tâm lo lắng.", ngoặc hay dấu phẩy thừa ở hai đầu
+  x = String(x || "").replace(/\s+/g, " ").replace(/^[\s,，;；:：]+|[\s,，;；:：]+$/g, "");
+  if (/^[（(][^()（）]*[)）]$/.test(x)) x = x.slice(1, -1).trim();
+  var mo = (x.match(/[（(]/g) || []).length, dong = (x.match(/[)）]/g) || []).length;
+  if (dong > mo) x = x.replace(/[)）]\s*$/, ""); else if (mo > dong) x = x.replace(/^[（(]\s*/, "");
+  return x.trim();
+}
+// ô "心生嫉妒。\nTâm ghen ghét." -> {zh, py|null, vi, doDang: bính âm viết dở đã bỏ}
+function tachGiai(x) {
+  x = String(x || "").trim();
+  var m = /[（(]?\s*[A-Za-zÀ-ɏḀ-ỿ]/.exec(x), zh = (m ? x.slice(0, m.index) : x).replace(/\s+/g, " ").replace(/[\s,，(（/]+$/, "").trim(), con = m ? x.slice(m.index).trim() : "";
+  var p = con && con[0] !== "(" && con[0] !== "（" ? layBinhAm(con, demHan(zh)) : null, py = null, doDang = "";
+  if (p && p.du) { py = p.py; con = p.con; }
+  // bính âm chỉ viết cho vài chữ rồi tới "(nghĩa": bỏ phần dở, máy điền đủ cả câu
+  else if (p && p.py.length >= 2 && /^[（(]/.test(p.con)) { doDang = p.py.join(" "); con = p.con; }
+  return { zh: zh, py: py, vi: donVi(con), doDang: doDang };
+}
+// ô chỉ là dạng chữ khác (giản thể) của từ: cùng số chữ, trùng từ nửa số chữ trở lên
+function laDangKhac(a, b) {
+  var x = hanCua(a), y = hanCua(b);
+  return x.length === y.length && !/[A-Za-z]/.test(b) && x.filter(function (c, i) { return c === y[i]; }).length * 2 >= x.length;
+}
+// dòng tên phần: "第二部分：需要培養的心", "第一課"
+var TEN_PHAN = /^第\s*[一二三四五六七八九十百\d]+\s*(部分|課|章|節|單元|篇)/;
+
 /* tachBai(khoi) -> {cau:[{zh,py:[..]|null,vi}], tu:[...], bao:[lời báo]} */
 function tachBai(khoi) {
-  var cau = [], tu = [], bao = [], cuoi = null, cheDoTu = false, soGio = 0, viDuGio = "", racBo = [];
+  var cau = [], tu = [], bao = [], cuoi = null, cheDoTu = false, soGio = 0, viDuGio = "", racBo = [], thuTu = 0, pyDo = [], ghiChuBo = [];
   function mucMoi(zh, py, vi, laTu) {
-    var m = { zh: zh, py: py || null, vi: vi || "" };
+    var m = { zh: zh, py: py || null, vi: vi || "", tt: thuTu++ };
     (laTu ? tu : cau).push(m); cuoi = m; return m;
   }
   function xuLyDong(t) {
@@ -242,15 +278,21 @@ function tachBai(khoi) {
       while (i < t.length && !/[A-Za-zÀ-ɏ]/.test(t[i])) { zh += t[i]; i++; }
       zh = zh.trim();
       var con = t.slice(i).trim(), py = null, vi = "", goNham = false;
+      // "第三部分：補充詞彙 (Phần 3: ...)": dấu ngoặc mở là của phần nghĩa
+      if (/[（(]$/.test(zh) && con) { zh = zh.slice(0, -1).trim(); con = "(" + con; }
       if (con) {
-        var p = layBinhAm(con, demHan(zh));
-        if (p && p.du) { py = p.py; vi = p.con.trim(); }
+        var p = layBinhAm(con, demHan(zh)), ng = TEN_PHAN.test(zh) && !(p && p.du) && /^([^()（）]*)[（(]([^()（）]*)[)）](.*)$/.exec(con);
+        if (ng && !coDauViet(ng[3]) && coDauViet(ng[2]) && (!/[A-Za-z]/.test(ng[1]) || (p && !/[A-Za-z]/.test(p.con.split(/[（(]/)[0])))) {
+          // tên phần có nghĩa trong ngoặc, sau ngoặc là ghi chú phát âm của thầy: chỉ lấy nghĩa
+          vi = donVi(ng[2]); if (/[A-Za-z]/.test(ng[3])) ghiChuBo.push(ng[3].replace(/^[\s,，]+/, "").replace(/\s+/g, " ").trim());
+        }
+        else if (p && p.du) { py = p.py; vi = p.con.trim(); }
         else if (/[\u3400-\u9fff\uf900-\ufaff]/.test(con) && !CHU_VIET.test(con.normalize("NFD"))) {
           // chữ gõ nhầm chen giữa câu chữ Hán "請問ni'shinis中國人嗎？hi": bỏ chữ La-tinh, giữ đủ chữ Hán
           var gonLai = t.replace(/[A-Za-zÀ-ɏ'’0-9]*[A-Za-zÀ-ɏ][A-Za-zÀ-ɏ'’0-9]*/g, "").replace(/\s+/g, " ").trim();
           goNham = true; zh = gonLai;
         }
-        else if (laCauViet(con)) vi = con;
+        else if (laCauViet(con)) vi = donVi(con) === con.replace(/^[（(]|[)）]$/g, "").trim() ? donVi(con) : con;
         else goNham = true;
       }
       var mm = mucMoi(zh, py, vi, cheDoTu);
@@ -283,19 +325,31 @@ function tachBai(khoi) {
   khoi.forEach(function (b) {
     if (b.k === "dong") return xuLyDong(b.t);
     // bảng: hàng có ô đầu là chữ Hán -> từ vựng (Chữ Hán | Bính âm | Nghĩa)
+    var viDu = [], cacMuc = [], laTuDien = false;
     b.hang.forEach(function (h) {
-      var o = h.map(function (x) { return String(x || "").replace(/\s+/g, " ").trim(); });
+      var o = h.map(function (x) { return String(x || "").replace(/\s+/g, " ").trim(); }), coChu = o.filter(Boolean);
+      if (coChu.length > 1 && coChu.every(function (x) { return TEN_COT.test(x); })) { viDu = o.map(function (x) { return COT_VI_DU.test(x); }); return; }
       var iz = o.findIndex(function (x) { return x && laHan(x[0]); });
       if (iz < 0) return;
-      var zh = o[iz].replace(/[，,。\s]+$/, ""), py = null, vi = "";
+      var zh = o[iz].replace(/[，,。\s/／]+$/, ""), py = null, vi = "", them = [];
       o.forEach(function (x, j) {
-        if (j === iz || !x) return;
+        if (j === iz || !x || /^\d+\s*[.、)）]?$/.test(x)) return;  // cột số thứ tự không phải nghĩa
+        // ô khác cũng mở đầu bằng chữ Hán: câu giải nghĩa hay câu ví dụ của từ
+        if (laHan(x[0])) { if (!laDangKhac(zh, x)) them.push({ l: viDu[j] || (them.length && !viDu.some(Boolean)) ? "vi-du" : "giai-nghia", o: h[j] }); return; }
         var p = layBinhAm(x.replace(/[，。]/g, " "), demHan(zh));
-        if (!py && p && p.du && !p.con) py = p.py; else if (!vi) vi = x;
+        // "Sī xīn , ,z c, s, zh": bính âm đủ rồi, phần sau là ghi chú phát âm
+        if (!py && p && p.du && (!p.con || (!coDauViet(p.con) && boDau(p.py.join("")).s !== p.py.join("").toLowerCase()))) { py = p.py; if (p.con) ghiChuBo.push(p.con); }
+        else if (!vi) vi = x;
       });
       var muc = mucMoi(zh, py, vi.replace(/^[,，\s]+/, ""), true);
+      cacMuc.push(muc);
       if (!vi) muc.thieuVi = true;
+      if (them.length) {
+        laTuDien = true;
+        muc.them = them.map(function (x) { var g = tachGiai(x.o); g.l = x.l; if (g.doDang) pyDo.push(g.doDang); return g; });
+      }
     });
+    if (laTuDien) cacMuc.forEach(function (m) { m.the = true; });
     cuoi = null;
   });
   // dòng gõ dở (lẫn chữ gõ nhầm) mà dòng ngay sau là câu viết lại đúng thì bỏ dòng gõ dở:
@@ -320,12 +374,14 @@ function tachBai(khoi) {
       var vc = catCauViet(c.vi);
       if (!c.vi || vc.length === zc.length) {
         var pc = c.py ? catCauPy(c.py, zc) : null;
-        zc.forEach(function (z, i) { cauRa.push({ zh: z.trim(), py: pc ? pc[i] : null, vi: c.vi ? vc[i] : "" }); });
+        zc.forEach(function (z, i) { cauRa.push({ zh: z.trim(), py: pc ? pc[i] : null, vi: c.vi ? vc[i] : "", tt: c.tt }); });
         return;
       }
     }
     cauRa.push(c);
   });
+  if (pyDo.length) bao.push("Có " + pyDo.length + " câu giải nghĩa chỉ có bính âm cho vài chữ, máy điền lại đủ cả câu (vd " + pyDo[0] + ").");
+  if (ghiChuBo.length) bao.push("Bỏ qua ghi chú phát âm: " + ghiChuBo.slice(0, 3).join(" · ") + (ghiChuBo.length > 3 ? " …" : "") + ".");
   if (soGio) bao.push("Bỏ qua " + soGio + " dòng giờ nhắn tin (vd " + viDuGio + ").");
   var catNgan = function (x) { return x.length > 40 ? x.slice(0, 40) + "…" : x; };
   if (goDo.length) bao.push("Bỏ " + goDo.length + " dòng gõ dở vì dòng ngay sau là câu viết lại đúng: " + goDo.slice(0, 3).map(catNgan).join(" · ") + (goDo.length > 3 ? " …" : "") + ".");
@@ -353,6 +409,8 @@ function dienAm(muc, td) {
   han.forEach(function (i) {
     var c = chu[i][0], pyThay = chu[i][1], cacAm = (td.C[c] || []).slice(), tp = tuPhu[i];
     if (tp) tp.am.slice().reverse().forEach(function (r) { cacAm = [r].concat(cacAm.filter(function (x) { return x !== r; })); });
+    var canh = !tp && !pyThay ? amTheoCanh(c, i ? chu[i - 1][0] : "", chu.slice(i + 1, i + 3).map(function (x) { return x[0]; }).join("")) : "";
+    if (canh) cacAm = [canh].concat(cacAm.filter(function (x) { return x !== canh; }));
     var chon = null, can = false;
     if (pyThay && pyThay !== "r") {
       var b = boDau(pyThay), khop = cacAm.filter(function (z) { return tachZy(z).s === b.s; });
@@ -379,12 +437,28 @@ function dienAm(muc, td) {
   return { chu: chu, duyet: duyet };
 }
 
-/* xuLy(khoi, td) -> bài đủ 4 thứ + danh sách thầy duyệt + lời báo */
+// chữ đứng riêng mà âm tuỳ chữ bên cạnh: 為他人 (vì) đọc ㄨㄟˋ, còn 認為他 giữ ㄨㄟˊ; 得到 đọc ㄉㄜˊ, còn 看得到 giữ ˙ㄉㄜ
+function amTheoCanh(c, truoc, sau) {
+  if (c === "為" && /^(他|她|你|您|我|自己|別人|人民|大家|眾生|了|誰)/.test(sau) && !/[認以成作稱視變改化分轉淪列譽尊]$/.test(truoc)) return "ㄨㄟˋ";
+  if (c === "得" && sau[0] === "到" && !/[看聽找做買見感覺吃拿辦達碰遇摸收學趕料等用]$/.test(truoc)) return "ㄉㄜˊ";
+  return "";
+}
+
+/* xuLy(khoi, td) -> bài đủ 4 thứ + danh sách thầy duyệt + lời báo; file có bảng kiểu từ điển thì thêm muc (các thẻ) */
 function xuLy(khoi, td) {
-  var bai = tachBai(khoi), duyet = [], gian = [], nghia = {};
+  var bai = tachBai(khoi), nghia = {};
   // từ vựng bỏ trống nghĩa mà chỗ khác trong bài đã có nghĩa thì lấy nghĩa đó (vẫn là chữ của thầy, không phải máy dịch)
   bai.tu.forEach(function (m) { if (m.vi && !nghia[m.zh]) nghia[m.zh] = m.vi; });
   bai.tu.forEach(function (m) { if (!m.vi && nghia[m.zh]) m.vi = nghia[m.zh]; });
+  // có bảng kiểu từ điển: xếp thành thẻ (từ, giải nghĩa, ví dụ) theo đúng thứ tự trong file
+  if (bai.tu.some(function (m) { return m.the; })) return xuLyThe(bai, td);
+  var kq = lamPhanBai(bai, td);
+  if (kq.gian.length) bai.bao.push(baoGian(kq.gian));
+  return { cau: kq.cau, tu: kq.tu, duyet: kq.duyet, bao: bai.bao };
+}
+function baoGian(gian) { return "Có chữ giản thể: " + gian.join(" ") + ". Anh xem lại file gốc."; }
+function lamPhanBai(bai, td) {
+  var duyet = [], gian = [];
   function lam(ds, phan) {
     return ds.map(function (m, k) {
       var r = dienAm(m, td);
@@ -396,8 +470,21 @@ function xuLy(khoi, td) {
     });
   }
   var cau = lam(bai.cau, "cau"), tu = lam(bai.tu, "tu");
-  if (gian.length) bai.bao.push("Có chữ giản thể: " + gian.join(" ") + ". Anh xem lại file gốc.");
-  return { cau: cau, tu: tu, duyet: duyet, bao: bai.bao };
+  return { cau: cau, tu: tu, duyet: duyet, gian: gian };
+}
+function xuLyThe(bai, td) {
+  var gon1 = function (m, l) { return { loai: l, zh: m.zh, py: m.py ? m.py.join(" ") : "", vi: m.vi }; };
+  var ds = bai.cau.concat(bai.tu.filter(function (m) { return m.the; })).sort(function (a, b) { return a.tt - b.tt; }).map(function (m) {
+    if (!m.the) return { loai: TEN_PHAN.test(m.zh) ? "tieu-de" : "cau", phan: [gon1(m, "cau")] };
+    return { loai: "muc", phan: [gon1(m, "tu")].concat((m.them || []).map(function (g) { return gon1(g, g.l); })) };
+  });
+  var kq = xepAi(ds, td), gian = [];
+  // từ vựng ở bảng thường hay dòng thường trong cùng file: vẫn chỉ nằm ở mục Từ vựng
+  var khac = lamPhanBai({ cau: [], tu: bai.tu.filter(function (m) { return !m.the; }) }, td), n = kq.tu.length;
+  khac.duyet.forEach(function (d) { d.muc += n; }); kq.tu = kq.tu.concat(khac.tu); kq.duyet = kq.duyet.concat(khac.duyet);
+  kq.cau.concat(kq.tu).forEach(function (m) { for (var c of m.zh) if (GIAN_THE.indexOf(c) >= 0 && gian.indexOf(c) < 0) gian.push(c); });
+  if (gian.length) bai.bao.push(baoGian(gian));
+  kq.bao = bai.bao; return kq;
 }
 
 /* ---------- 4. file lạ: AI xếp thành thẻ, máy đếm lại chữ Hán để bắt chỗ AI làm rơi ---------- */
