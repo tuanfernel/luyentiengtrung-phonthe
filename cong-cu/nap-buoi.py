@@ -311,8 +311,8 @@ def dau_van(duong):
 def dung_index(ds):
     mau = open(os.path.join(GOC, "cong-cu", "mau-index.html"), encoding="utf-8").read()
     gi = [{"ma": g, "ten": t, "vung": v} for g, t, v in GIONG]
-    # một dấu chung cho các file phần quản lý tải khi bấm + (quan-ly.js, xu-ly.js, bảng chú âm)
-    pb = "".join(dau_van(f)[:4] for f in ("quan-ly.js", "xu-ly.js", "tu-dien/tw.txt") if os.path.exists(os.path.join(APP, f)))
+    # một dấu chung cho các file tải thêm: phần quản lý (quan-ly.js, xu-ly.js, bảng chú âm) và phần ghi âm
+    pb = "".join(dau_van(f)[:4] for f in ("quan-ly.js", "xu-ly.js", "tu-dien/tw.txt", "ghi-am.js", "ghi-mp3.js", "thu-vien/lame.min.js") if os.path.exists(os.path.join(APP, f)))
     the = ["<script>window.TAPDOC_DS=" + json.dumps(ds, ensure_ascii=False) + ";window.TAPDOC_GIONG=" + json.dumps(gi, ensure_ascii=False) + ";window.TAPDOC_PB=" + json.dumps(pb) + ";</script>"]
     for b in ds:
         js = f'data/{b["ma"]}.js'
@@ -326,7 +326,7 @@ def dung_index(ds):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--chi-index", action="store_true", help="chỉ dựng lại app/index.html (dấu phiên bản mới) sau khi sửa quan-ly.js, xu-ly.js, mau-index.html")
+    ap.add_argument("--chi-index", action="store_true", help="chỉ dựng lại app/index.html (dấu phiên bản mới) sau khi sửa quan-ly.js, xu-ly.js, ghi-am.js, ghi-mp3.js, mau-index.html")
     ap.add_argument("--nguon")
     ap.add_argument("--ngay")
     ap.add_argument("--ghichu", default="")

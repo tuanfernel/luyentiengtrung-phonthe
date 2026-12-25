@@ -216,8 +216,8 @@ body.an-vi #bai .vi{display:none}
 .so-lieu .tot b{color:var(--ngoc)}
 .so-lieu .canh-bao{background:#fef3c7;border-color:#fcd34d}
 .so-lieu .canh-bao b{color:#b45309}
-.nhom{display:flex;align-items:center;gap:8px;margin:18px 0 6px;font-weight:700}
-.nhom small{font-weight:400;color:var(--mo)}
+#popup .nhom{display:flex;align-items:center;gap:8px;margin:18px 0 6px;font-weight:700;background:none;border:0;padding:0}
+#popup .nhom small{font-weight:400;color:var(--mo)}
 .the-xem{border:1px solid var(--vien);border-radius:12px;padding:10px 12px;margin-top:8px;background:#fff}
 .the-xem.vang{background:#fffbeb;border-color:#f59e0b;box-shadow:inset 4px 0 0 #f59e0b}
 .the-xem .dau-the{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -323,6 +323,72 @@ body.an-vi #bai .vi{display:none}
   #nut-cai .tom{font-size:10.5px}
 }
 @media (min-width:1000px){.o .hz,.dc{font-size:30px}.o .py{font-size:17px}}
+/* lớp: nút ghi âm, thanh đang ghi, cột "Bài đọc của lớp", thẻ tên */
+[hidden]{display:none!important}
+.chu-nut{border:0;background:transparent;color:var(--son);font-weight:600;text-decoration:underline;padding:4px;min-height:36px}
+.nut-tron.mo{background:#fff;color:var(--son)}
+.nut-tron:disabled,#chon-buoi:disabled{opacity:.45;cursor:default}
+#phat .vach{width:1px;height:24px;background:rgba(255,255,255,.25);margin:0 6px 0 2px}
+#phat #p-ghi{width:auto;border-radius:999px;padding:0 13px 0 9px;gap:5px;height:42px;background:#fff;color:var(--son);font-weight:700;font-size:14px;white-space:nowrap}
+#phat #p-ghi svg{width:19px;height:19px}
+#phat #p-ghi.cho{background:var(--vang);color:#78350f}
+#lop{position:fixed;right:0;top:var(--dau,110px);bottom:0;width:372px;background:#fffdf9;border-left:1px solid var(--vien);z-index:9;display:flex;flex-direction:column}
+#lop .ld{display:flex;align-items:center;gap:8px;padding:11px 8px 9px 14px;border-bottom:1px solid var(--vien);background:#fff}
+#lop .ld h2{margin:0;font-size:16.5px;flex:1}#lop .ld h2 small{display:block;font-weight:400;font-size:13px;color:var(--mo)}
+#lop .x{border:0;background:transparent;width:44px;height:44px;font-size:24px;border-radius:10px}
+#lop .lt{flex:1;overflow:auto;padding:12px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#lop .lc{border-top:1px solid var(--vien);padding:4px 14px calc(4px + env(safe-area-inset-bottom));font-size:13px;color:var(--mo);background:#fff}
+#lop .lc b{color:var(--muc)}
+.bg{background:#fff;border:1px solid var(--vien);border-radius:14px;padding:11px 12px;margin-bottom:10px}
+.bg.toi{border-color:var(--ngoc);box-shadow:0 0 0 2px #d9efeb}
+.bg.chua{background:transparent;border-style:dashed;padding:8px 12px}
+.bg .n{display:flex;align-items:center;gap:9px}
+.bg .av{width:34px;height:34px;border-radius:50%;background:var(--son2);color:var(--son);font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.bg.toi .av{background:#d9efeb;color:var(--ngoc)}.bg.chua .av{background:#eee7da;color:var(--mo)}
+.bg .n b{display:block;line-height:1.25;overflow-wrap:anywhere}.bg .n small{color:var(--mo);font-size:12.5px}.bg .n>span:nth-child(2){flex:1;min-width:0}
+.bg .xoa{border:0;background:transparent;color:var(--mo);font-size:13px;min-height:40px;padding:0 6px;text-decoration:underline}
+.nghe{display:flex;align-items:center;gap:9px;margin-top:8px;font-size:12.5px;color:var(--mo);font-variant-numeric:tabular-nums}
+.nghe button{width:40px;height:40px;border-radius:50%;border:0;background:var(--son);color:#fff;display:flex;align-items:center;justify-content:center;flex:none;padding:0}
+.nghe svg{width:18px;height:18px}
+.nghe input,#popup .nghe input{flex:1;min-width:0;width:auto;height:28px;margin:0;padding:0;border:0;background:transparent;accent-color:var(--son)}
+.pm{background:var(--giay);border:1px solid var(--vien);border-radius:14px;padding:4px 14px 12px}
+.pm .nghe{font-size:14px}.pm .nghe button{width:48px;height:48px}
+#ghi{position:fixed;left:0;right:0;bottom:0;z-index:22;background:#fff;border-top:3px solid #dc2626;box-shadow:0 -8px 28px rgba(0,0,0,.18);padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
+#ghi .r{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px}
+#ghi .g{font-size:22px;font-weight:700;color:#dc2626;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:8px}
+#ghi .g:before{content:"";width:12px;height:12px;border-radius:50%;background:#dc2626;animation:nhay 1.2s infinite}
+@keyframes nhay{50%{opacity:.25}}
+#ghi .song{color:#dc2626;display:flex;justify-content:flex-end;align-items:center;gap:2px;height:26px;flex:1;min-width:0;overflow:hidden}
+#ghi .song i{width:3px;flex:none;border-radius:2px;background:currentColor;opacity:.85}
+#ghi button{min-height:46px;border-radius:12px;border:1px solid var(--vien);background:#fff;font-weight:700;padding:0 14px;display:flex;align-items:center;gap:6px;flex:none}
+#ghi button svg{width:18px;height:18px}#ghi .xg{background:#dc2626;color:#fff;border-color:#dc2626}
+#ghi p{max-width:760px;margin:6px auto 0;font-size:13px;color:var(--mo)}
+#ghi.tam{border-color:#f59e0b}#ghi.tam .g{color:#92400e}#ghi.tam .g:before{background:#f59e0b;animation:none}#ghi.tam .song{opacity:.3}
+#ghi.tam #ghi-tam{background:var(--vang);border-color:#f59e0b}
+body.dang-ghi #phat{display:none}
+body.dang-ghi main{padding-bottom:150px}
+body.dang-ghi #lop .lt{opacity:.5;pointer-events:none}
+#popup .otp{letter-spacing:.3em;text-align:center;font-size:28px;font-weight:700;padding:10px;margin-top:12px}
+#popup .buoc-mic{margin:12px 0 0;padding-left:20px;line-height:1.7}
+#popup .them-the{display:flex;gap:8px;align-items:stretch}#popup .them-the input{flex:1;min-width:0}
+#popup .them-the button{border:0;border-radius:10px;background:var(--son);color:#fff;font-weight:700;padding:0 16px;flex:none}
+#popup .vt{display:flex;gap:16px;margin-top:8px;font-size:14.5px}
+#popup .vt label{display:flex;gap:6px;align-items:center;margin:0;font-weight:400;min-height:36px}#popup .vt input{width:20px;height:20px;accent-color:var(--son)}
+.the-ten{border:1px solid var(--vien);border-radius:12px;padding:10px 12px;margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.the-ten .tn{flex:1;min-width:120px;overflow-wrap:anywhere}.the-ten .tn b{display:block}.the-ten .tn small{color:var(--mo);font-size:13px}
+.the-ten .ma{font-size:19px;font-weight:700;letter-spacing:.08em;font-variant-numeric:tabular-nums;color:var(--ngoc)}
+.the-ten .nn{display:flex;gap:6px;width:100%}
+.the-ten .nn button{flex:1;min-height:42px;border:1px solid var(--vien);background:#fff;border-radius:10px;font-size:14px;font-weight:600;padding:0 6px}
+.the-ten .nn .c{background:var(--ngoc);border-color:var(--ngoc);color:#fff}.the-ten .nn .d{flex:none;width:60px;color:#b91c1c}
+.the-ten.thay{background:#eff6ff;border-color:#bfd3f7}
+@media (min-width:1100px){
+  body.co-lop main{max-width:none;width:min(820px,calc(100vw - 372px));margin-right:372px;margin-left:max(0px,calc((100vw - 372px - 820px)/2))}
+  body.co-lop #ghi{right:372px}
+}
+@media (min-width:701px){body.co-lop #phat{right:372px}}
+@media (max-width:1099px){#lop{box-shadow:-14px 0 40px rgba(0,0,0,.28)}}
+@media (max-width:700px){#lop{width:100%;border:0;box-shadow:none}body.co-lop #phat{display:none}}
+@media (max-width:600px){#ghi:not(.tam) .t2{display:none}#ghi .r{gap:9px}#ghi button{padding:0 11px}}
 </style>
 </head>
 <body>
@@ -334,6 +400,7 @@ body.an-vi #bai .vi{display:none}
       <span class="ch"><b id="bh-ngay">Buổi học</b><small id="bh-gc"></small></span>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
     </button>
+    <button class="nut-tron" id="nut-lop" aria-label="Bài đọc của lớp" title="Bài đọc của lớp" aria-expanded="false" aria-controls="lop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.3a6.5 6.5 0 0 1 3.5 5.7"/></svg></button>
     <button class="nut-tron" id="nut-them" aria-label="Thêm buổi học" title="Thêm buổi học"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
   </div>
   <div class="cai"><div class="hang">
@@ -350,7 +417,7 @@ body.an-vi #bai .vi{display:none}
     <div class="nhom" id="g-toc"><button data-v="0.6">Chậm</button><button data-v="0.8">Vừa</button><button data-v="1">Thường</button></div></span>
     </div>
   </div></div>
-  <div id="thanh-ql" hidden><div class="hang">🔓 Đang ở chế độ quản lý · <button id="ql-khoa">Khoá lại</button></div></div>
+  <div id="thanh-ql" hidden><div class="hang">🔓 Đang ở chế độ quản lý · <button id="ql-the">Thẻ tên của lớp</button> · <button id="ql-khoa">Khoá lại</button></div></div>
 </header>
 <div id="ds-buoi"><div class="tha"><h3>Các buổi học</h3><div id="ds-trong"></div></div></div>
 <main><div class="bao-giong" id="bao-giong"></div><div id="bai"></div></main>
@@ -359,9 +426,12 @@ body.an-vi #bai .vi{display:none}
   <button id="p-phat" aria-label="Phát" title="Phát"></button>
   <button id="p-sau" aria-label="Câu sau" title="Câu sau"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
   <span id="p-gio">Câu 1 / 1</span>
+  <span class="vach" id="vach-ghi"></span><button id="p-ghi" title="Ghi âm bài đọc của bạn">Ghi âm</button>
 </div></div>
+<aside id="lop" aria-label="Bài đọc của lớp" hidden></aside>
+<div id="ghi" aria-label="Đang ghi âm" hidden></div>
 <div id="popup" role="dialog" aria-modal="true" aria-labelledby="pp-td"><div class="cs"></div></div>
-<script>window.TAPDOC_DS=[{"ma": "b1", "ngay": "2026-12-18", "ghichu": "Bài mẫu (anh sửa ghi chú sau)", "nguon": "https://docs.google.com/document/d/1L1Lf7-GEGbHVvJFq6ypn-g4wBk3z9kJxP4vdIE6ioJE/edit"}, {"ma": "b2", "ngay": "2026-12-21", "ghichu": "Bài mẫu bản 2 (file OneDrive, chờ anh duyệt)", "nguon": "https://1drv.ms/w/c/21979389be71e5ac/IQB37A912sDVRKiKf-H1Dm65AWJp9BRTMPiU98X3EI0QkW8"}];window.TAPDOC_GIONG=[{"ma": "zh-TW-HsiaoChenNeural", "ten": "Hiểu Trân (nữ)", "vung": "Đài Loan"}, {"ma": "zh-TW-YunJheNeural", "ten": "Vân Triết (nam)", "vung": "Đài Loan"}, {"ma": "zh-CN-XiaoxiaoNeural", "ten": "Hiểu Hiểu (nữ)", "vung": "Bắc Kinh"}, {"ma": "zh-CN-YunjianNeural", "ten": "Vân Kiện (nam)", "vung": "Bắc Kinh"}];window.TAPDOC_PB="c611e976ea5d";</script>
+<script>window.TAPDOC_DS=[{"ma": "b1", "ngay": "2026-12-18", "ghichu": "Bài mẫu (anh sửa ghi chú sau)", "nguon": "https://docs.google.com/document/d/1L1Lf7-GEGbHVvJFq6ypn-g4wBk3z9kJxP4vdIE6ioJE/edit"}, {"ma": "b2", "ngay": "2026-12-21", "ghichu": "Bài mẫu bản 2 (file OneDrive, chờ anh duyệt)", "nguon": "https://1drv.ms/w/c/21979389be71e5ac/IQB37A912sDVRKiKf-H1Dm65AWJp9BRTMPiU98X3EI0QkW8"}];window.TAPDOC_GIONG=[{"ma": "zh-TW-HsiaoChenNeural", "ten": "Hiểu Trân (nữ)", "vung": "Đài Loan"}, {"ma": "zh-TW-YunJheNeural", "ten": "Vân Triết (nam)", "vung": "Đài Loan"}, {"ma": "zh-CN-XiaoxiaoNeural", "ten": "Hiểu Hiểu (nữ)", "vung": "Bắc Kinh"}, {"ma": "zh-CN-YunjianNeural", "ten": "Vân Kiện (nam)", "vung": "Bắc Kinh"}];window.TAPDOC_PB="2302e976ea5d02d611bd5a62";</script>
 <script src="data/b1.js?v=67cd63a11f"></script>
 <audio id="au-b1-zh-TW-HsiaoChenNeural-cau" src="audio/b1-zh-TW-HsiaoChenNeural-cau.mp3?v=e3ee2e8aa0" preload="none"></audio>
 <audio id="au-b1-zh-TW-HsiaoChenNeural-tu" src="audio/b1-zh-TW-HsiaoChenNeural-tu.mp3?v=a16c63f99d" preload="none"></audio>
@@ -417,6 +487,7 @@ function veDau(){
 // bài nạp qua nút + nằm trên máy chủ: chỉ tải khi chọn tới
 function chonBuoi(ma,nho){
   dung();idx=0;tam=null;
+  setTimeout(function(){if(window.TAPDOC_GA)TAPDOC_GA.doiBuoi()},0);
   if(nho){ghi("buoi",ma);buoiNho=ma}
   if(!ma||DATA[ma]){buoi=ma;dangTai="";veHet();return}
   buoi=ma;dangTai=ma;veHet();
@@ -519,6 +590,7 @@ function amThanh(){
   return el;
 }
 function phatTu(k,lienTuc,ci){
+  if(window.TAPDOC_GA&&TAPDOC_GA.truocKhiDoc())return; // đang ghi âm thì giọng mẫu im, kẻo lọt vào bài ghi
   tam=null;
   var d=doan(); if(!d[k]){danhDau(k,-1);idx=k;capNhatGio();return}
   // thời điểm của chữ được chạm (dấu câu chưa có thời điểm thì lấy chữ kế sau)
@@ -561,6 +633,7 @@ function capNhatGio(){var b=B(),n=b?(phan==="cau"?b.cau.length:b.tu.length):0;$(
 var tam=null;
 $("#p-phat").onclick=function(){
   if(dangPhat){dung();if(au)tam={au:au,t:au.currentTime,k:idx,dungO:dungO};return}
+  if(window.TAPDOC_GA&&TAPDOC_GA.truocKhiDoc())return;
   var a=amThanh();
   if(tam&&a&&a===tam.au&&tam.k===idx){
     au=a;dungO=tam.dungO;au.playbackRate=toc;
@@ -576,8 +649,9 @@ $("#p-sau").onclick=function(){var b=B(),n=b?(phan==="cau"?b.cau.length:b.tu.len
 // vé quản lý: nhớ trên máy (localStorage) hoặc chỉ trong lúc mở trang
 var veTamQL="";
 function veQL(){if(veTamQL)return veTamQL;try{return localStorage.getItem("tapdoc.ve")||""}catch(e){return ""}}
-function veQuanLy(bat){$("#thanh-ql").hidden=!(bat===true||veQL());veDau()}
+function veQuanLy(bat){$("#thanh-ql").hidden=!(bat===true||veQL());veDau();if(window.TAPDOC_GA)TAPDOC_GA.quyen()}
 function laQL(){return !$("#thanh-ql").hidden}
+$("#ql-the").onclick=function(){moQL(function(){TAPDOC_QL.the()})};
 $("#ql-khoa").onclick=function(){
   if(window.TAPDOC_QL)TAPDOC_QL.khoa();
   else{try{localStorage.setItem("tapdoc.ve","")}catch(e){}}
@@ -602,6 +676,8 @@ function taiDS(){
 }
 window.TAPDOC_APP={
   ngayVN:ngayVN, phienBan:window.TAPDOC_PB||"1",
+  // cho phần ghi âm (ghi-am.js)
+  buoi:function(){return buoi}, dungDoc:function(){if(dangPhat)dung()}, ve:veQL, laQL:laQL, moThe:function(){moQL(function(){TAPDOC_QL.the()})},
   // quan-ly.js báo: bat=true là vào quản lý chỉ cho lần mở trang này; không truyền là đọc lại vé trên máy
   veQuanLy:function(bat){veTamQL=(window.TAPDOC_QL&&TAPDOC_QL.ve)?TAPDOC_QL.ve():"";veQuanLy(bat);taiDS()},
   them:function(b){DATA[b.ma]=b;hopDS([{ma:b.ma,ngay:b.ngay,tieude:b.tieude,ghichu:b.ghichu,an:!!b.an}]);chonBuoi(b.ma,true)},
@@ -635,6 +711,7 @@ addEventListener("keydown",function(e){if(e.key==="Escape"){moCai(false);if(wind
 veQuanLy();
 veHet();
 taiDS();
+var sg=document.createElement("script");sg.src="ghi-am.js?v="+(window.TAPDOC_PB||"1");document.head.appendChild(sg);
 })();
 </script>
 </body>

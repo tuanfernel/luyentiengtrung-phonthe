@@ -102,7 +102,7 @@ thu("pyRaZy('lǜ') = ㄌㄩˋ", X.pyRaZy && X.pyRaZy("lǜ") === "ㄌㄩˋ");
 {
   const { createHash } = await import("crypto");
   const dau = f => createHash("md5").update(fs.readFileSync(path.join(goc, "app", f))).digest("hex").slice(0, 4);
-  const can = ["quan-ly.js", "xu-ly.js", "tu-dien/tw.txt"].map(dau).join("");
+  const can = ["quan-ly.js", "xu-ly.js", "tu-dien/tw.txt", "ghi-am.js", "ghi-mp3.js", "thu-vien/lame.min.js"].map(dau).join("");
   const co = (fs.readFileSync(path.join(goc, "app", "index.html"), "utf8").match(/TAPDOC_PB="([^"]*)"/) || [])[1];
   thu("dấu phiên bản trong index.html khớp file (cần " + can + ", đang " + co + "; chạy: python3 cong-cu/nap-buoi.py --chi-index)", co === can);
 }

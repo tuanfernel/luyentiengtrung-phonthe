@@ -1,7 +1,7 @@
 // Máy chủ nhỏ của app tập đọc (Cloudflare Pages Functions), mọi đường /api/...
 // Cần: kho KV gắn tên KHO; khoá giọng đọc Azure ở biến bí mật AZURE_SPEECH_KEY và AZURE_SPEECH_REGION;
 //       Workers AI gắn tên AI (chỉ dùng cho file lạ: AI xếp chữ thành thẻ, gói miễn phí khoảng 2 file lớn mỗi ngày).
-// Học viên chỉ ĐỌC (danh sách buổi, bài, tiếng). Thêm, sửa, ẩn, xoá bài và lấy vé giọng đọc cần mật khẩu quản lý.
+// Học viên ĐỌC (danh sách buổi, bài, tiếng); có thẻ tên thì nộp bài ghi âm và nghe bài của lớp. Thêm, sửa, ẩn, xoá bài và lấy vé giọng đọc cần mật khẩu quản lý.
 //
 // Trong kho KV:
 //   cai:mk     mật khẩu quản lý đã băm (PBKDF2, có muối), anh tự đặt lần đầu
@@ -11,6 +11,10 @@
 //              sửa thì ghi đè thông tin ở đây, xoá thì để dấu {ma, xoa:true}
 //   bai:<ma>   một buổi học (JSON)
 //   am:<ten>   một file tiếng đọc (mp3)
+//   the:<id>   thẻ tên của một người trong lớp {id, ten, vai: hv|thay, ma (6 số), khoa (cho link riêng)}, chép cả vào metadata để liệt kê một lần
+//   mathe:<ma> mã 6 số -> id; may:<id> số máy đã nhận thẻ; saithe:<ip> số lần nhập sai mã
+//   ghi:<buổi>:<id>      bài ghi đang có của người đó, metadata {t, giay}
+//   tg:<buổi>:<id>:<t>   file tiếng của bài ghi đó
 
 const VE_NGAN = 12 * 3600, VE_DAI = 180 * 86400;  // vé đăng nhập: 12 giờ, hoặc 180 ngày nếu "nhớ trên máy"
 const SAI_TOI_DA = 5, KHOA_PHUT = 15;
@@ -124,14 +128,98 @@ async function taiFile(url) {
 async function guiAm(req, env, ten) {
   const buf = await env.KHO.get("am:" + ten, "arrayBuffer");
   if (!buf) return new Response("Không có", { status: 404 });
-  const n = buf.byteLength, h = { "content-type": "audio/mpeg", "accept-ranges": "bytes", "cache-control": "public, max-age=31536000, immutable" };
+  return guiKhuc(req, buf, "audio/mpeg", "public, max-age=31536000, immutable");
+}
+function guiKhuc(req, buf, loai, nhoDem) {
+  const n = buf.byteLength, h = { "content-type": loai, "accept-ranges": "bytes", "cache-control": nhoDem, "x-content-type-options": "nosniff" };
   const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get("range") || "");
   if (m && (m[1] || m[2])) {
     let a = m[1] ? +m[1] : n - +m[2], b = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
+    if (a < 0) a = 0;
     if (a >= n || a > b) return new Response(null, { status: 416, headers: { "content-range": `bytes */${n}` } });
     return new Response(buf.slice(a, b + 1), { status: 206, headers: { ...h, "content-range": `bytes ${a}-${b}/${n}`, "content-length": String(b - a + 1) } });
   }
   return new Response(buf, { headers: { ...h, "content-length": String(n) } });
+}
+
+/* ---------- lớp: thẻ tên và bài ghi âm của học viên ----------
+   Mỗi người một thẻ: link riêng (khoá dài) kèm mã 6 số, không cần email. Nhận thẻ xong máy giữ cookie HttpOnly
+   (trang web không đọc được, thẻ <audio> tự gửi kèm). Ai không có thẻ vẫn học bài như thường, chỉ không thấy bài ghi. */
+const THE_NHO = 400 * 86400, GHI_TOI_DA = 15 * 1024 * 1024, GHI_GIAY = 3600;
+function cookie(req, ten) { const m = new RegExp("(?:^|;\\s*)" + ten + "=([^;]*)").exec(req.headers.get("cookie") || ""); return m ? m[1] : ""; }
+function datCookie(req, ten, gt, giay, duong) {
+  return `${ten}=${gt}; Path=${duong}; HttpOnly; SameSite=Lax${giay == null ? "" : "; Max-Age=" + giay}${new URL(req.url).protocol === "https:" ? "; Secure" : ""}`;
+}
+// chỉ chữ thường và số: dán vào Zalo, Messenger thì cả link vẫn bấm được (dấu - hay _ ở cuối hay bị cắt)
+function chuNgau(n) { return [...crypto.getRandomValues(new Uint8Array(n))].map(x => "abcdefghijkmnpqrstuvwxyz23456789"[x % 32]).join(""); }
+const lo = t => ({ id: t.id, ten: t.ten, vai: t.vai });  // phần được phép cho cả lớp thấy
+async function docThe(env, khoa) {  // khoá trong link và cookie: "<id>.<chuỗi ngẫu nhiên>"
+  const id = String(khoa || "").split(".")[0];
+  if (!/^[a-z0-9]{8}$/.test(id)) return null;
+  const t = JSON.parse(await env.KHO.get("the:" + id) || "null");
+  return t && bangNhau(t.khoa, String(khoa)) ? t : null;
+}
+async function lietKe(env, prefix) {
+  const kq = []; let cursor;
+  do { const r = await env.KHO.list({ prefix, cursor }); kq.push(...r.keys); cursor = r.list_complete ? null : r.cursor; } while (cursor);
+  return kq;
+}
+async function xoaNhieu(env, ten) { for (let i = 0; i < ten.length; i += 20) await Promise.all(ten.slice(i, i + 20).map(k => env.KHO.delete(k))); }
+async function dsThe(env) { return (await lietKe(env, "the:")).map(k => k.metadata).filter(Boolean).sort((a, b) => (a.vai === "thay" ? 0 : 1) - (b.vai === "thay" ? 0 : 1) || a.tao - b.tao); }
+async function luuThe(env, t) {
+  do { t.ma = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000); } while (await env.KHO.get("mathe:" + t.ma));
+  t.khoa = t.id + "." + chuNgau(26);
+  await env.KHO.put("the:" + t.id, JSON.stringify(t), { metadata: t });
+  await env.KHO.put("mathe:" + t.ma, t.id);
+  return t;
+}
+async function vaoThe(req, env) {
+  const d = await req.json().catch(() => ({}));
+  const ip = req.headers.get("cf-connecting-ip") || "?", kSai = "saithe:" + ip, sai = +(await env.KHO.get(kSai) || 0);
+  if (sai >= SAI_TOI_DA) return loi(`Nhập sai ${SAI_TOI_DA} lần rồi. Bạn chờ ${KHOA_PHUT} phút rồi thử lại.`, 429);
+  let t = null;
+  if (d.khoa) t = await docThe(env, d.khoa);
+  else {
+    const ma = String(d.ma || "").replace(/\D/g, "");
+    if (ma.length !== 6) return loi("Mã gồm đúng 6 số.");
+    const id = await env.KHO.get("mathe:" + ma);
+    t = id ? JSON.parse(await env.KHO.get("the:" + id) || "null") : null;
+    if (t && t.ma !== ma) t = null;
+  }
+  if (!t) {
+    await env.KHO.put(kSai, String(sai + 1), { expirationTtl: KHOA_PHUT * 60 });
+    return loi(d.khoa ? "Link này không còn dùng được. Bạn xin người quản lý link mới." : "Mã chưa đúng. Bạn xem lại 6 số trong tin nhắn.", 401);
+  }
+  if (sai) await env.KHO.delete(kSai);
+  if (d.xem) return json({ the: lo(t) });
+  if (cookie(req, "the") !== t.khoa) await env.KHO.put("may:" + t.id, String(+(await env.KHO.get("may:" + t.id) || 0) + 1));
+  return json({ the: lo(t) }, 200, { "set-cookie": datCookie(req, "the", t.khoa, THE_NHO, "/") });
+}
+async function lopBuoi(req, env, buoi, toi) {
+  const [the, ghi] = await Promise.all([dsThe(env), lietKe(env, "ghi:" + buoi + ":")]);
+  const co = {}; for (const k of ghi) co[k.name.split(":")[2]] = k.metadata;
+  const ds = the.filter(t => t.vai !== "thay").map(t => ({ ...lo(t), ghi: co[t.id] || null }));
+  // quản lý không có thẻ: thẻ <audio> không gửi được vé, nên đưa vé qua cookie chỉ dùng cho đường nghe
+  return json({ toi: toi ? lo(toi) : null, ds }, 200, toi ? {} : { "set-cookie": datCookie(req, "nghe", req.headers.get("x-quan-ly"), null, "/api/ghi") });
+}
+function loaiTieng(u) {
+  if (u[0] === 0xff && (u[1] & 0xe0) === 0xe0 || u[0] === 0x49 && u[1] === 0x44 && u[2] === 0x33) return "audio/mpeg";
+  if (u[4] === 0x66 && u[5] === 0x74 && u[6] === 0x79 && u[7] === 0x70) return "audio/mp4";
+  if (u[0] === 0x1a && u[1] === 0x45 && u[2] === 0xdf && u[3] === 0xa3) return "audio/webm";
+  if (u[0] === 0x4f && u[1] === 0x67 && u[2] === 0x67 && u[3] === 0x53) return "audio/ogg";
+  return null;
+}
+async function nopGhi(req, env, buoi, toi) {
+  if (toi.vai === "thay") return loi("Thẻ của thầy chỉ để nghe, không nộp bài đọc.", 403);
+  const buf = await req.arrayBuffer();
+  if (buf.byteLength > GHI_TOI_DA) return loi("Bài ghi dài quá. Bạn ghi lại ngắn hơn giúp nhé.", 413);
+  if (!loaiTieng(new Uint8Array(buf, 0, Math.min(16, buf.byteLength)))) return loi("Bài ghi không đọc được. Bạn ghi lại giúp nhé.");
+  const k = "ghi:" + buoi + ":" + toi.id, cu = (await lietKe(env, "tg:" + buoi + ":" + toi.id + ":")).map(x => x.name);
+  const ghi = { t: Date.now(), giay: Math.max(1, Math.min(GHI_GIAY, Math.round(+req.headers.get("x-giay")) || 1)) };
+  await env.KHO.put("tg:" + buoi + ":" + toi.id + ":" + ghi.t, buf);
+  await env.KHO.put(k, "1", { metadata: ghi });
+  await xoaNhieu(env, cu);
+  return json({ ghi });
 }
 
 /* ----- file lạ: AI xếp một khúc chữ thành thẻ. AI chỉ chép, không dịch, không thêm; máy anh đếm lại chữ Hán sau ----- */
@@ -284,8 +372,55 @@ export async function onRequest({ request: req, env, params }) {
     }
     if (viec === "am" && (M === "GET" || M === "HEAD") && TEN.test(duong[1] || "")) return guiAm(req, env, duong[1]);
 
+    // ----- lớp: thẻ tên, bài ghi âm. Cần thẻ của mình; quản lý thì nghe được mà không cần thẻ -----
+    if (viec === "vao" && M === "POST") return vaoThe(req, env);
+    if (viec === "ra" && M === "POST") return json({ ok: true }, 200, { "set-cookie": datCookie(req, "the", "", 0, "/") });
+    if (viec === "toi" && M === "GET") { const t = await docThe(env, cookie(req, "the")); return json({ the: t ? lo(t) : null }); }
+    if ((viec === "lop" || viec === "ghi") && TEN.test(duong[1] || "")) {
+      const buoi = duong[1], toi = await docThe(env, cookie(req, "the"));
+      if (viec === "lop" && M === "GET") return toi || await laQuanLy(req, env) ? lopBuoi(req, env, buoi, toi) : loi("Bạn cần nhập mã của mình để vào lớp.", 401);
+      if (viec === "ghi" && M === "GET" && /^[a-z0-9]{8}$/.test(duong[2] || "") && /^\d+$/.test(duong[3] || "")) {
+        if (!toi && !await laQuanLy(new Request(req.url, { headers: { "x-quan-ly": cookie(req, "nghe") } }), env)) return loi("Bạn cần nhập mã của mình để nghe.", 401);
+        const buf = await env.KHO.get("tg:" + buoi + ":" + duong[2] + ":" + duong[3], "arrayBuffer");
+        if (!buf) return loi("Bài ghi này không còn.", 404);
+        return guiKhuc(req, buf, loaiTieng(new Uint8Array(buf, 0, Math.min(16, buf.byteLength))) || "application/octet-stream", "private, max-age=86400");
+      }
+      if (viec === "ghi" && (M === "PUT" || M === "DELETE") && !duong[2]) {
+        if (!toi) return loi("Bạn cần nhập mã của mình trước khi nộp.", 401);
+        if (M === "PUT") return nopGhi(req, env, buoi, toi);
+        await env.KHO.delete("ghi:" + buoi + ":" + toi.id);
+        await xoaNhieu(env, (await lietKe(env, "tg:" + buoi + ":" + toi.id + ":")).map(x => x.name));
+        return json({ ok: true });
+      }
+    }
+
     // ----- từ đây cần mật khẩu quản lý -----
     if (!await laQuanLy(req, env)) return loi("Cần mật khẩu quản lý.", 401);
+
+    if (viec === "the" && !duong[1] && M === "GET") {
+      const ds = await dsThe(env);
+      return json({ ds: await Promise.all(ds.map(async t => ({ ...t, may: +(await env.KHO.get("may:" + t.id) || 0) }))) });
+    }
+    if (viec === "the" && !duong[1] && M === "POST") {
+      const d = await req.json().catch(() => ({})), ten = String(d.ten || "").replace(/\s+/g, " ").trim().slice(0, 40);
+      if (!ten) return loi("Anh gõ tên hoặc biệt danh trước.");
+      const cu = await dsThe(env);
+      if (cu.some(t => t.ten.toLowerCase() === ten.toLowerCase())) return loi("Đã có thẻ tên " + ten + " rồi.", 409);
+      if (cu.length >= 60) return loi("Lớp đã có 60 thẻ, anh xoá bớt thẻ cũ trước.", 409);
+      const id = chuNgau(8);
+      return json({ the: { ...await luuThe(env, { id, ten, vai: d.vai === "thay" ? "thay" : "hv", tao: Date.now() }), may: 0 } });
+    }
+    if (viec === "the" && /^[a-z0-9]{8}$/.test(duong[1] || "") && (M === "POST" || M === "DELETE")) {
+      const t = JSON.parse(await env.KHO.get("the:" + duong[1]) || "null");
+      if (!t) return loi("Không có thẻ này.", 404);
+      await env.KHO.delete("mathe:" + t.ma);
+      await env.KHO.delete("may:" + t.id);
+      if (M === "POST") return json({ the: { ...await luuThe(env, t), may: 0 } });  // đổi link mới: mọi máy cũ phải nhận lại
+      const cua = [...await lietKe(env, "ghi:"), ...await lietKe(env, "tg:")].map(k => k.name).filter(k => k.split(":")[2] === t.id);
+      await xoaNhieu(env, cua);
+      await env.KHO.delete("the:" + t.id);
+      return json({ ok: true });
+    }
 
     if (viec === "tai" && M === "POST") {
       const { url } = await req.json().catch(() => ({}));
@@ -343,6 +478,7 @@ export async function onRequest({ request: req, env, params }) {
         await Promise.all(r.keys.map(k => env.KHO.delete(k.name)));
         cursor = r.list_complete ? null : r.cursor;
       } while (cursor);
+      await xoaNhieu(env, [...await lietKe(env, "ghi:" + ma + ":"), ...await lietKe(env, "tg:" + ma + ":")].map(k => k.name));
       if (coTrongKho) await env.KHO.delete("bai:" + ma);
       const ds = (await docDs(env)).filter(x => x.ma !== ma);
       if (!coTrongKho) ds.push({ ma, xoa: true });
