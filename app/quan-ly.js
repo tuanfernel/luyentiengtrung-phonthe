@@ -849,7 +849,7 @@ function manXoa(ma) {
   var x = t.x, ten = x.tieude || x.ghichu || "";
   CS.className = "cs";
   CS.innerHTML = '<div class="hoi-xoa"><div class="to">🗑️</div><h3 id="pp-td">Xoá buổi ' + esc(APP.ngayVN(x.ngay)) + "?</h3>" +
-    "<p>" + (ten ? "\"" + esc(ten) + "\" s" : "Buổi này s") + "ẽ mất khỏi danh sách của cả lớp, kèm giọng đọc đã thu.</p>" +
+    "<p>" + (ten ? "\"" + esc(ten) + "\" s" : "Buổi này s") + "ẽ mất khỏi danh sách của cả lớp, kèm giọng đọc đã thu và bài ghi âm của học viên.</p>" +
     '<div class="meo">Nếu chỉ muốn tạm cất đi, anh dùng <b>Ẩn với học viên</b> thì giữ được bài.</div>' +
     '<div class="hai"><button class="nut-luu phu2" id="q-khong">Không xoá</button><button class="nut-luu do" id="q-xoa-han">Xoá hẳn</button></div>' +
     '<div class="pp-bao" id="q-bao"></div></div>';
@@ -865,6 +865,79 @@ function manXoa(ma) {
       bao($("#q-bao"), "Chưa xoá được: " + esc(e.message));
     });
   };
+}
+
+/* ---------- thẻ tên của lớp ---------- */
+// mỗi người một link riêng và một mã 6 số. Kho dữ liệu có khi trễ tới một phút, nên thẻ vừa tạo, vừa đổi, vừa xoá thì nhớ tạm ở đây
+var theMoi = {};
+function maCach(m) { return m.slice(0, 3) + " " + m.slice(3); }
+function linkThe(t) { return location.origin + location.pathname + "?the=" + t.khoa; }
+function theHet(e, f) { if (e.st === 401) { sauVao = f; manMatKhau(true, "Thẻ tên của lớp"); return true; } return false; }
+function manThe() {
+  man("Thẻ tên của lớp", '<div class="nho">Đang tải...</div><div class="pp-bao" id="q-bao"></div>', true, "rong");
+  goi("the").then(function (r) { return r.json(); }).then(function (d) {
+    var m = {}; d.ds.forEach(function (t) { m[t.id] = t; });
+    Object.keys(theMoi).forEach(function (id) { var x = theMoi[id]; if (Date.now() - x.luc > 90000) delete theMoi[id]; else if (x.t) m[id] = Object.assign({}, x.t, { may: m[id] && m[id].khoa === x.t.khoa ? m[id].may : 0 }); else delete m[id]; });
+    veThe2(Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return (a.vai === "thay" ? 0 : 1) - (b.vai === "thay" ? 0 : 1) || a.tao - b.tao; }));
+  }).catch(function (e) { if (!theHet(e, manThe)) bao($("#q-bao"), esc(e.message)); });
+}
+function veThe2(ds, nhan) {
+  man("Thẻ tên của lớp",
+    '<div class="them-the"><input id="q-ten" type="text" maxlength="40" placeholder="Tên hoặc biệt danh" aria-label="Tên hoặc biệt danh"><button id="q-tao">Tạo thẻ</button></div>' +
+    '<div class="vt"><label><input type="radio" name="q-vai" value="hv" checked>Học viên</label><label><input type="radio" name="q-vai" value="thay">Thầy giáo</label></div>' +
+    '<div class="goi-y">Bấm Chép link rồi gửi riêng cho từng người (chép sẵn cả link và mã 6 số). Mở link một lần là máy nhớ tên.</div><div class="pp-bao" id="q-bao"></div>' +
+    (ds.map(function (t) {
+      return '<div class="the-ten' + (t.vai === "thay" ? " thay" : "") + '" data-id="' + esc(t.id) + '"><span class="tn"><b>' + esc(t.ten) + "</b><small>" + (t.vai === "thay" ? "Thầy giáo, nghe bài cả lớp" : "Học viên") + " · " + (t.may ? "đã mở trên " + t.may + " máy" : "chưa mở link") + '</small></span><span class="ma">' + esc(maCach(t.ma)) + "</span>" +
+        '<span class="nn"><button class="c">Chép link</button><button class="l">Đổi link mới</button><button class="d">Xoá</button></span></div>';
+    }).join("") || '<div class="nho" style="padding:18px 0">Chưa có thẻ nào. Gõ tên người đầu tiên rồi bấm Tạo thẻ.</div>'), true, "rong");
+  if (nhan) bao($("#q-bao"), nhan, true);
+  var tao = function () {
+    var ten = $("#q-ten").value.trim(), nut = $("#q-tao"); if (!ten) { $("#q-ten").focus(); return; }
+    nut.disabled = true;
+    goi("the", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ten: ten, vai: $("input[name=q-vai]:checked").value }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        theMoi[d.the.id] = { t: d.the, luc: Date.now() }; veThe2(ds.concat(d.the), "Đã tạo thẻ cho <b>" + esc(d.the.ten) + "</b>. Bấm Chép link ở thẻ đó rồi gửi cho họ.");
+        if (window.TAPDOC_GA) TAPDOC_GA.taiLop();
+      }).catch(function (e) { nut.disabled = false; if (!theHet(e, manThe)) bao($("#q-bao"), esc(e.message)); });
+  };
+  $("#q-tao").onclick = tao;
+  $("#q-ten").onkeydown = function (e) { if (e.key === "Enter") tao(); };
+  ds.forEach(function (t) {
+    var k = CS.querySelector('[data-id="' + t.id + '"]');
+    k.querySelector(".c").onclick = function () { chepLink(t, this); };
+    k.querySelector(".l").onclick = function () {
+      hoiThe("🔑", "Đổi link mới cho " + esc(t.ten) + "?", "Link cũ và mã cũ hết dùng được, mọi máy của " + esc(t.ten) + " phải mở link mới. Bài đã ghi vẫn còn.", "Đổi link mới", function () {
+        return goi("the/" + t.id, { method: "POST", headers: { "content-type": "application/json" }, body: '{"doi":true}' }).then(function (r) { return r.json(); }).then(function (d) {
+          theMoi[t.id] = { t: d.the, luc: Date.now() }; veThe2(ds.map(function (x) { return x.id === t.id ? d.the : x; }), "Đã đổi link của <b>" + esc(t.ten) + "</b>. Chép link mới rồi gửi lại, có khi phải chờ khoảng 1 phút link mới dùng được.");
+        });
+      }, ds);
+    };
+    k.querySelector(".d").onclick = function () {
+      hoiThe("🗑️", "Xoá thẻ " + esc(t.ten) + "?", t.vai === "thay" ? "Người này không vào nghe bài của lớp được nữa." : "Mọi bài ghi âm của " + esc(t.ten) + " cũng bị xoá theo, không lấy lại được.", "Xoá hẳn", function () {
+        return goi("the/" + t.id, { method: "DELETE" }).then(function () {
+          theMoi[t.id] = { t: null, luc: Date.now() }; veThe2(ds.filter(function (x) { return x.id !== t.id; }), "Đã xoá thẻ <b>" + esc(t.ten) + "</b>.");
+          if (window.TAPDOC_GA) TAPDOC_GA.taiLop();
+        });
+      }, ds, true);
+    };
+  });
+}
+function hoiThe(hinh, td, chu, nut, lam, ds, doRed) {
+  CS.className = "cs";
+  CS.innerHTML = '<div class="hoi-xoa"><div class="to">' + hinh + '</div><h3 id="pp-td">' + td + "</h3><p>" + chu + '</p><div class="hai"><button class="nut-luu phu2" id="q-khong">Thôi</button><button class="nut-luu' + (doRed ? " do" : "") + '" id="q-lam">' + nut + '</button></div><div class="pp-bao" id="q-bao"></div></div>';
+  $("#q-khong").onclick = function () { veThe2(ds); };
+  $("#q-lam").onclick = function () { var n = this; n.disabled = true; lam().catch(function (e) { n.disabled = false; if (!theHet(e, manThe)) bao($("#q-bao"), esc(e.message)); }); };
+}
+function chepLink(t, nut) {
+  var chu = "Link học riêng của " + t.ten + ": " + linkThe(t) + "\nMã 6 số của " + t.ten + ": " + maCach(t.ma) + " (dùng khi mở app bằng máy hay trình duyệt khác)";
+  var xong = function () { nut.textContent = "Đã chép ✓"; setTimeout(function () { nut.textContent = "Chép link"; }, 2000); };
+  // máy không cho chép tự động thì hiện chữ ra ô để bấm giữ chép tay
+  var tay = function () { var o = document.createElement("textarea"); o.readOnly = true; o.rows = 4; o.value = chu; o.style.marginTop = "6px"; nut.closest(".the-ten").appendChild(o); o.focus(); o.select(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(chu).then(xong, tay); else tay();
+}
+function the() {
+  if (dangNap) { P.classList.add("hien"); return; }
+  kiemRoiMo(manThe, "Thẻ tên của lớp");
 }
 
 /* ---------- mở ---------- */
@@ -886,5 +959,5 @@ function sua(ma) {
 }
 P.addEventListener("click", function (e) { if (e.target === P) dong(); });
 function khoa() { veTam = ""; datVe(""); P.classList.remove("hien"); }
-window.TAPDOC_QL = { mo: mo, sua: sua, dong: dong, khoa: khoa, ve: ve, dangNap: function () { return dangNap; } };
+window.TAPDOC_QL = { mo: mo, sua: sua, the: the, dong: dong, khoa: khoa, ve: ve, dangNap: function () { return dangNap; } };
 })();
