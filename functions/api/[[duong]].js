@@ -375,6 +375,59 @@ async function tuVung(req, env) {
   return json({ tu });
 }
 
+/* ----- đọc chữ trong ảnh bài học: hai máy đọc cùng chép một ảnh. Lấy bản của máy chính, chỗ hai máy đọc khác nhau thì
+   gửi kèm để anh so với ảnh. Máy phụ lỗi thì thôi, vẫn dùng bản của máy chính ----- */
+const MAY_DOC_ANH = "@cf/qwen/qwen3.8-27b", MAY_DOC_PHU = "@cf/google/gemma-4-26b-a4b-it";
+const ANH_TOI_DA = 4000000;  // độ dài chuỗi base64, khoảng 3 MB; app đã thu nhỏ ảnh trước khi gửi
+const LOI_DAN_ANH = `Copy ALL text in this picture of a Chinese-Vietnamese lesson, exactly as printed, from top to bottom.
+Copy only: never translate, never correct, never add text that is not printed. Keep Traditional Chinese characters exactly as printed.
+Rules for the output:
+- Plain text only, one printed item per line. No comments, no markdown.
+- A Chinese sentence goes on its own line; its pinyin (if printed) on the next line; its Vietnamese (if printed) on the next line.
+- Word lists or tables: one word per line as: Chinese | pinyin | Vietnamese (leave out the pinyin part if it is not printed). If the table has two halves side by side, copy the left half first, then the right half.
+- Drop item numbers, icons, page numbers and watermarks.
+- If the picture has no Chinese text, output nothing.`;
+function chuAi(r) {
+  let s = r && typeof r === "object" ? ("response" in r && r.response != null ? r.response : ((r.choices || [])[0] || {}).message?.content) : r;
+  if (Array.isArray(s)) s = s.map(x => (x && x.text) || "").join("");
+  return String(s || "").replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^\s*```\w*\s*$/gm, "").replace(/\r/g, "").trim();
+}
+const CUM_HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g;
+// các cụm chữ Hán của bản a mà bản b đọc khác: [{doc, kia}]; kia là đoạn giống nhất trong bản b, trống nếu bản b không có đoạn nào gần giống
+function soHaiBan(a, b) {
+  const kho = (b.match(CUM_HAN) || []), da = new Set(), ra = [];
+  if (!kho.length) return ra;
+  const noi = kho.join("");
+  for (const cum of a.match(CUM_HAN) || []) {
+    if (da.has(cum) || noi.includes(cum)) continue;
+    da.add(cum);
+    let tot = 0, kia = "";
+    for (const k of kho) for (let i = 0; i + cum.length <= k.length; i++) {
+      let n = 0; for (let j = 0; j < cum.length; j++) if (k[i + j] === cum[j]) n++;
+      if (n > tot) { tot = n; kia = k.slice(i, i + cum.length); }
+    }
+    ra.push({ doc: cum, kia: tot * 2 >= cum.length ? kia : "" });
+  }
+  return ra.slice(0, 40);
+}
+async function docAnh(req, env) {
+  if (!env.AI) return loi("Máy chủ chưa bật AI nên chưa đọc được ảnh.", 503);
+  const d = await req.json().catch(() => ({})), anh = String(d.anh || "");
+  if (anh.length > ANH_TOI_DA) return loi("Ảnh nặng quá. Anh chụp hoặc cắt nhỏ lại giúp em.", 413);
+  if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(anh)) return loi("Không nhận ra ảnh. Anh dùng ảnh JPG hoặc PNG giúp em.");
+  const doc = may => env.AI.run(may, { messages: [{ role: "user", content: [{ type: "text", text: LOI_DAN_ANH }, { type: "image_url", image_url: { url: anh } }] }], max_tokens: 4000, temperature: 0, chat_template_kwargs: { enable_thinking: false } });
+  const [chinh, phu] = await Promise.allSettled([doc(MAY_DOC_ANH), doc(MAY_DOC_PHU)]);
+  const a = chinh.status === "fulfilled" ? chuAi(chinh.value) : "", b = phu.status === "fulfilled" ? chuAi(phu.value) : "";
+  if (chinh.status === "rejected" && !HAN_DICH.test(b)) {
+    const m = String((chinh.reason && chinh.reason.message) || chinh.reason);
+    if (/neuron|quota|limit|429|4006|exceeded/i.test(m)) return loi("Hôm nay đã dùng hết lượt AI miễn phí nên chưa đọc được ảnh. Mai anh thử lại, hoặc gõ chữ vào thẻ Dán chữ.", 429);
+    return loi("AI đọc ảnh đang bận hoặc lỗi (" + m.slice(0, 160) + "). Anh thử lại sau ít phút.", 502);
+  }
+  const chu = HAN_DICH.test(a) ? a : b;
+  if (!HAN_DICH.test(chu)) return loi("Không thấy chữ Hán nào trong ảnh. Anh chụp lại cho rõ và thẳng giúp em.", 422);
+  return json({ chu: chu.slice(0, 20000), khac: chu === a && b ? soHaiBan(a, b) : [], hai_may: !!(a && b) });
+}
+
 const TEN = /^[a-z0-9][a-z0-9-]{0,80}$/i;
 async function docDs(env) { return JSON.parse(await env.KHO.get("ds") || "[]"); }
 
@@ -468,6 +521,7 @@ export async function onRequest({ request: req, env, params }) {
     if (viec === "ai-xep" && M === "POST") return aiXep(req, env);
     if (viec === "dich" && M === "POST") return dich(req, env);
     if (viec === "tu-vung" && M === "POST") return tuVung(req, env);
+    if (viec === "doc-anh" && M === "POST") return docAnh(req, env);
     if (viec === "ve-giong" && M === "GET") {
       if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) return loi("Máy chủ chưa có khoá giọng đọc.", 503);
       const r = await fetch(`https://${env.AZURE_SPEECH_REGION}.api.cognitive.microsoft.com/sts/v1.0/issueToken`, { method: "POST", headers: { "Ocp-Apim-Subscription-Key": env.AZURE_SPEECH_KEY, "content-length": "0" } });

@@ -7,7 +7,11 @@ Trang chạy thật: https://hoctiengtrung.tuanfernel.com
 ## Cách app chạy
 - Người quản lý bấm nút + trên app, nhập mật khẩu quản lý, dán link (OneDrive, Google Drive, Google Doc, file .docx) hoặc chọn file Word, kèm ngày, tiêu đề, ghi chú. App tự đọc bài, điền chú âm Đài Loan, thu 4 giọng, cho xem lại chữ còn nghi rồi lưu lên máy chủ.
 - Ở chế độ quản lý, danh sách buổi học có nút ✏️ ở mỗi buổi: sửa ngày, tiêu đề, ghi chú; ẩn với học viên (bật lại lúc nào cũng được); nạp lại từ file gốc khi file vừa sửa chữ; xoá hẳn (có hỏi lại, xoá cả tiếng đọc đã thu). Bài mẫu có sẵn trong app cũng sửa, ẩn, xoá được.
-- File PDF ("file lạ", trình bày không theo mẫu) đi đường AI: app chia chữ thành từng phần, nhờ AI của Cloudflare xếp lại thành thẻ mục (từ, giải nghĩa, ví dụ), rồi đếm lại chữ Hán từng thẻ so với file gốc. Thẻ thiếu hay thừa chữ bị tô vàng để người quản lý xem, có màn "Sửa tay" (cột file gốc bên trái, ô sửa bên phải, nút dán dòng bị rơi). Thẻ vàng vẫn lưu được. Nếu AI không chạy được (chưa bật, hết lượt miễn phí, lỗi) thì app tự đọc PDF theo cách thường và báo rõ. File Word và Google Doc giữ nguyên cách đọc chuẩn, không qua AI.
+- Nút + nhận một hay cả ba nguồn cùng lúc (link, nhiều file, chữ dán): đọc riêng từng nguồn rồi gộp vào một buổi theo thứ tự link, file, chữ dán; từ vựng trùng chỉ giữ một. Bài gộp lưu thêm `nguon_ds` để bấm ✏️ nạp lại (file trên máy phải chọn lại).
+- Loại file nhận theo ruột file, không nhìn tên (file tên "28.10" vẫn nhận ra là PDF). Word đời cũ (.doc) thì báo lưu lại thành .docx.
+- Ảnh chụp bài (JPG, PNG, WEBP, HEIC nếu trình duyệt mở được): app thu nhỏ rồi gửi `POST /api/doc-anh`, hai mô hình AI của Cloudflare cùng đọc; chữ đổ vào ô Dán chữ để người quản lý so với ảnh, chỗ hai máy đọc khác nhau có nút chọn. Ảnh không lưu lại.
+- Bài viết bằng chữ giản thể thì máy đổi sang phồn thể (bảng OpenCC), màn xem lại liệt kê câu đã đổi (nhãn "máy đổi"), chữ chưa chắc thì hỏi.
+- File PDF có kẻ bảng thì đọc thẳng theo ô của bảng (pdf.js lấy chữ và nét kẻ), không qua AI. File PDF khác ("file lạ", trình bày không theo mẫu) đi đường AI: app chia chữ thành từng phần, nhờ AI của Cloudflare xếp lại thành thẻ mục (từ, giải nghĩa, ví dụ), rồi đếm lại chữ Hán từng thẻ so với file gốc. Thẻ thiếu hay thừa chữ bị tô vàng để người quản lý xem, có màn "Sửa tay" (cột file gốc bên trái, ô sửa bên phải, nút dán dòng bị rơi). Thẻ vàng vẫn lưu được. Nếu AI không chạy được (chưa bật, hết lượt miễn phí, lỗi) thì app tự đọc PDF theo cách thường và báo rõ. File Word và Google Doc giữ nguyên cách đọc chuẩn, không qua AI.
 - File Word, Google Doc có bảng kiểu từ điển (từ, bính âm, nghĩa, câu giải nghĩa, có thể thêm câu ví dụ): mỗi hàng thành một thẻ trong Bài đọc, dòng "第二部分..." thành tên phần, các từ vẫn nằm ở mục Từ vựng. Cột số thứ tự và hàng tên cột được bỏ qua. Không qua AI. Bảng thường (chỉ từ, bính âm, nghĩa) vẫn chỉ là từ vựng; nhưng nếu từ một phần năm số hàng trở lên là câu thì cả bảng vào Bài đọc theo đúng thứ tự, từ ngắn trong bảng có thêm ở Từ vựng.
 - Thẻ "Dán chữ" (nút +): dán thẳng chữ soạn trong Zalo, Messenger, Word, Google Doc. Mặc định đọc theo cách thường; bật công tắc "Nhờ AI xếp" thì đi đường AI như PDF. Chữ đã dán lưu kèm bài (trường `chu_dan`, bật AI thì có `dan_ai: true`), nên bấm ✏️ là thấy lại chữ đó, sửa rồi "Nạp lại từ chữ đã dán".
 - Học viên chỉ mở link lớp để nghe, không cần mật khẩu, không thấy nút ✏️ và không thấy buổi đang ẩn.
@@ -31,6 +35,7 @@ Trang chạy thật: https://hoctiengtrung.tuanfernel.com
 - `cong-cu/thu-dich.mjs`: bài kiểm tra đường máy dịch của máy chủ với kho và AI giả lập (`node cong-cu/thu-dich.mjs`).
 - `cong-cu/thu-ghi-am.mjs`: bài kiểm tra thẻ tên, quyền nghe, nộp, thay, xoá bài ghi, góp ý với kho giả lập (`node cong-cu/thu-ghi-am.mjs`).
 - `app/xu-ly.js`: bộ xử lý bài của app (chạy được trong trình duyệt và bằng node). Đọc file Word, tách chữ Hán, bính âm, tiếng Việt; điền chú âm theo cách đọc chuẩn Đài Loan (thanh gốc như sách, 一 là ㄧ, 不 là ㄅㄨˋ); bính âm trong file giữ nguyên, thiếu thì suy từ chú âm.
+- `app/tu-dien/gian-phon.txt`: bảng đổi chữ giản thể sang phồn thể, dựng bằng `python3 cong-cu/dung-gian-phon.py <thư mục dữ liệu OpenCC> app/tu-dien/gian-phon.txt`.
 - `app/tu-dien/tw.txt`: bảng cách đọc Đài Loan, dựng bằng `cong-cu/dung-tu-dien.py`.
 - `cong-cu/xu-ly-file.mjs`: chạy bộ xử lý trên một file, ra JSON cho `nap-buoi.py --json`.
 - `cong-cu/them-chu-am.mjs`: điền chú âm Đài Loan vào một bài đã nạp từ trước (không đổi tiếng đọc).
@@ -59,3 +64,5 @@ Giọng đọc: nếu máy nạp có khoá Azure Speech ở `~/.config/tapdoc/az
 
 ## Nguồn dữ liệu chú âm
 Cách đọc chú âm lấy từ 《重編國語辭典修訂本》 (Từ điển Quốc ngữ bản sửa đổi) của Bộ Giáo dục Đài Loan (教育部), qua bản dữ liệu mở của dự án moedict (g0v, https://github.com/g0v/moedict-data). Giấy phép CC BY-ND 3.0 Đài Loan. File `app/tu-dien/tw.txt` chỉ trích cách đọc, không sửa nội dung từ điển.
+
+Bảng đổi chữ giản thể sang phồn thể dựng từ dữ liệu của OpenCC (https://github.com/BYVoid/OpenCC), giấy phép Apache 2.0, bản giấy phép ở `app/tu-dien/opencc-LICENSE.txt`.
