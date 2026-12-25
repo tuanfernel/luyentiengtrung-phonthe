@@ -147,22 +147,26 @@ function tachAmTiet(tu) {
   var goc = tu.replace(/[’']/g, "").normalize("NFC"), viTri = 0;
   // chọn cách cắt ít âm tiết nhất; sau âm tiết đầu không có âm tiết bắt đầu bằng a/o/e (luật dấu cách âm '),
   // và bỏ m/n/ng đứng riêng: "liangong" = lian gong, không phải liang o ng
-  var nho = {};
+  // một âm tiết chỉ có một dấu thanh; từ có từ hai dấu thanh trở lên mà thiếu dấu cách âm (tiānhūndìàn) thì cho cắt trước a/o/e
+  var soThanh = function (x) { return (x.normalize("NFD").match(/[\u0300\u0301\u0304\u030c]/g) || []).length; };
+  var nho = {}, long = false;
   function thu(pos) {
     if (pos === w.length) return [];
     if (pos in nho) return nho[pos];
     var tot = null;
     for (var L = Math.min(6, w.length - pos); L >= 1; L--) {
       var s = w.substr(pos, L);
-      var duoc = s === "r" ? pos > 0 : ZYB[s] && !/^(m|n|ng)$/.test(s) && !(pos > 0 && /^[aoe]/.test(s));
-      if (!duoc) continue;
+      var duoc = s === "r" ? pos > 0 : ZYB[s] && !/^(m|n|ng)$/.test(s) && (long || !(pos > 0 && /^[aoe]/.test(s)));
+      if (!duoc || soThanh(goc.substr(pos, L)) > 1) continue;
       var sau = thu(pos + L);
       if (sau && (!tot || sau.length + 1 < tot.length)) tot = [L].concat(sau);
     }
     return (nho[pos] = tot);
   }
   if (!/^[a-zv]+$/.test(w)) return null;
-  var cat = thu(0); if (!cat) return null;
+  var cat = thu(0);
+  if (!cat && soThanh(goc) > 1) { nho = {}; long = true; cat = thu(0); }
+  if (!cat) return null;
   // chuỗi gốc NFC: mỗi chữ cái (kể cả có dấu) là 1 ký tự, ü là 1 ký tự -> cùng độ dài với w
   cat.forEach(function (L) { ra.push(goc.substr(viTri, L)); viTri += L; });
   return ra;
@@ -181,6 +185,42 @@ function layBinhAm(s, n) {
   if (!py.length) return null;
   var con = s.slice(het).replace(/^[\s.,!?;:。，！？；：…"'”’)）]+/, "");
   return { py: py, con: con, du: py.length === n };
+}
+// cách đọc một số viết bằng chữ số (không dấu): "6" -> liu, "25" -> er shi wu, "2026" -> er ling er liu hoặc er qian ling er shi liu
+var TEN_SO = "ling yi er san si wu liu qi ba jiu".split(" ");
+function docSo(d) {
+  var tung = d.split("").map(function (x) { return TEN_SO[+x]; }), ra = [tung], n = +d;
+  if (d.length > 1 && d.length < 5 && d[0] !== "0") {
+    var don = ["qian", "bai", "shi", ""], so = ("000" + d).slice(-4), a = [], khong = false;
+    for (var i = 0; i < 4; i++) {
+      if (so[i] === "0") { if (a.length) khong = true; continue; }
+      if (khong) { a.push("ling"); khong = false; }
+      if (!(n < 20 && i === 2)) a.push(TEN_SO[+so[i]]);
+      if (don[i]) a.push(don[i]);
+    }
+    ra.unshift(a);
+  }
+  return ra;
+}
+// như layBinhAm nhưng theo câu chữ Hán: câu có chữ số ("有 6 個學生") thì âm của số (liù) được bỏ ra, để các chữ sau không bị lệch.
+// rieng: s là ô chỉ có bính âm (không lẫn tiếng Việt)
+function layBinhAmCau(s, zh, rieng) {
+  var n = demHan(zh), cacSo = [], k = 0, re = /\d+|[^\d]/gu, m;
+  while ((m = re.exec(zh))) { if (/\d/.test(m[0])) cacSo.push({ d: m[0], k: k }); else if (laHan(m[0])) k++; }
+  if (!cacSo.length) return layBinhAm(s, n);
+  cacSo.forEach(function (x) {  // bính âm cũng ghi bằng chữ số: "yǒu 6 gè"
+    var lan = s.split(x.d).length - 1;
+    if (lan > 1 || (lan && rieng)) { s = s.replace(x.d, " "); x.xong = true; }
+  });
+  var dai = layBinhAm(s, n + 8 * cacSo.length), am = dai ? dai.py.map(function (x) { return boDau(x).s.replace(/^liang$/, "er").replace(/^yao$/, "yi"); }) : [], bo = [], them = 0;
+  cacSo.forEach(function (x) {
+    if (x.xong) return;
+    var c = docSo(x.d).filter(function (a) { return am.slice(x.k + them, x.k + them + a.length).join(" ") === a.join(" "); })[0];
+    if (c) { for (var i = 0; i < c.length; i++) bo.push(x.k + them + i); them += c.length; }
+  });
+  var p = layBinhAm(s, n + them);
+  if (p) p.py = p.py.filter(function (x, i) { return bo.indexOf(i) < 0; });
+  return p;
 }
 // ghép chữ Hán với bính âm: [["你","nǐ"],["？",""]...]; 兒 đọc dính (nhi hoá) nhận "r"
 function ghepChu(zh, py) {
@@ -234,7 +274,7 @@ function donVi(x) {  // dọn nghĩa tiếng Việt: "(Tâm lo lắng.)" -> "Tâ
 function tachGiai(x) {
   x = String(x || "").trim();
   var m = /[（(]?\s*[A-Za-zÀ-ɏḀ-ỿ]/.exec(x), zh = (m ? x.slice(0, m.index) : x).replace(/\s+/g, " ").replace(/[\s,，(（/]+$/, "").trim(), con = m ? x.slice(m.index).trim() : "";
-  var p = con && con[0] !== "(" && con[0] !== "（" ? layBinhAm(con, demHan(zh)) : null, py = null, doDang = "";
+  var p = con && con[0] !== "(" && con[0] !== "（" ? layBinhAmCau(con, zh) : null, py = null, doDang = "";
   if (p && p.du) { py = p.py; con = p.con; }
   // bính âm chỉ viết cho vài chữ rồi tới "(nghĩa": bỏ phần dở, máy điền đủ cả câu
   else if (p && p.py.length >= 2 && /^[（(]/.test(p.con)) { doDang = p.py.join(" "); con = p.con; }
@@ -245,12 +285,22 @@ function laDangKhac(a, b) {
   var x = hanCua(a), y = hanCua(b);
   return x.length === y.length && !/[A-Za-z]/.test(b) && x.filter(function (c, i) { return c === y[i]; }).length * 2 >= x.length;
 }
+// hàng của bảng là câu (không phải từ): hết bằng dấu câu, hoặc có dấu phẩy mà dài, hoặc từ 7 chữ Hán trở lên
+function laHangCau(zh) {
+  var n = demHan(zh);
+  return n >= 7 || (n >= 3 && /[。！？!?…]$/.test(zh)) || (n >= 5 && /[，,、；;]$/.test(zh));
+}
+// trong bảng câu, hàng nào là từ đáng ghi vào Từ vựng: mỗi vế tối đa 4 chữ, không phải câu nói (我..., 你...)
+function laTuNgan(zh) {
+  return !laHangCau(zh) && !/[，,、；;]$/.test(zh) && !/^[我你您他她它]/.test(zh) && !/了$/.test(zh) && zh.split(/[，,、／/]/).every(function (x) { return demHan(x) <= 4; });
+}
+var COT_TU = /^(生詞|詞語|詞彙|單詞|từ|từ vựng|từ mới)$/i;
 // dòng tên phần: "第二部分：需要培養的心", "第一課"
 var TEN_PHAN = /^第\s*[一二三四五六七八九十百\d]+\s*(部分|課|章|節|單元|篇)/;
 
 /* tachBai(khoi) -> {cau:[{zh,py:[..]|null,vi}], tu:[...], bao:[lời báo]} */
 function tachBai(khoi) {
-  var cau = [], tu = [], bao = [], cuoi = null, cheDoTu = false, soGio = 0, viDuGio = "", racBo = [], thuTu = 0, pyDo = [], ghiChuBo = [];
+  var cau = [], tu = [], bao = [], cuoi = null, cheDoTu = false, soGio = 0, viDuGio = "", racBo = [], thuTu = 0, pyDo = [], ghiChuBo = [], pyThieu = [], cauBang = 0, tuBang = 0;
   function mucMoi(zh, py, vi, laTu) {
     var m = { zh: zh, py: py || null, vi: vi || "", tt: thuTu++ };
     (laTu ? tu : cau).push(m); cuoi = m; return m;
@@ -281,7 +331,7 @@ function tachBai(khoi) {
       // "第三部分：補充詞彙 (Phần 3: ...)": dấu ngoặc mở là của phần nghĩa
       if (/[（(]$/.test(zh) && con) { zh = zh.slice(0, -1).trim(); con = "(" + con; }
       if (con) {
-        var p = layBinhAm(con, demHan(zh)), ng = TEN_PHAN.test(zh) && !(p && p.du) && /^([^()（）]*)[（(]([^()（）]*)[)）](.*)$/.exec(con);
+        var p = layBinhAmCau(con, zh), ng = TEN_PHAN.test(zh) && !(p && p.du) && /^([^()（）]*)[（(]([^()（）]*)[)）](.*)$/.exec(con);
         if (ng && !coDauViet(ng[3]) && coDauViet(ng[2]) && (!/[A-Za-z]/.test(ng[1]) || (p && !/[A-Za-z]/.test(p.con.split(/[（(]/)[0])))) {
           // tên phần có nghĩa trong ngoặc, sau ngoặc là ghi chú phát âm của thầy: chỉ lấy nghĩa
           vi = donVi(ng[2]); if (/[A-Za-z]/.test(ng[3])) ghiChuBo.push(ng[3].replace(/^[\s,，]+/, "").replace(/\s+/g, " ").trim());
@@ -301,12 +351,14 @@ function tachBai(khoi) {
     }
     // dòng không có chữ Hán ở đầu: bính âm hoặc tiếng Việt của mục trước
     if (!cuoi) {
+      // "2. Hai thành ngữ", "3. Từ vựng mới": tên mục, phần dưới là từ vựng
+      if (t.length < 40 && /^(\d+\s*[.)、]\s*)?(\S+\s+){0,2}(thành ngữ|từ vựng|từ mới)(\s+\S+){0,3}\s*:?$/i.test(t)) { cheDoTu = true; return; }
       var gon = function (x) { return boDau(x).s.replace(/[^a-z\u00c0-\u1ef9]/g, ""); }, g = gon(t);
       var lap = cau.concat(tu).some(function (m) { return (m.py && gon(m.py.join("")) === g) || (m.vi && gon(m.vi) === g); });
       bao.push((lap ? "Bỏ qua dòng lặp lại: " : "Bỏ qua dòng không gắn được với câu nào: ") + (t.length > 60 ? t.slice(0, 60) + "…" : t)); return;
     }
     if (!cuoi.py) {
-      var can = demHan(cuoi.zh), p2 = layBinhAm(t, can);
+      var can = demHan(cuoi.zh), p2 = layBinhAmCau(t, cuoi.zh);
       if (p2 && p2.du) { cuoi.py = p2.py; if (p2.con) cuoi.vi = (cuoi.vi ? cuoi.vi + " " : "") + p2.con; return; }
       // bính âm chỉ viết được một phần câu rồi sang tiếng Việt: giữ phần thầy viết, phần thiếu máy điền
       if (p2 && p2.py.length >= Math.max(2, can / 3) && CHU_VIET.test(p2.con.normalize("NFD"))) {
@@ -325,9 +377,10 @@ function tachBai(khoi) {
   khoi.forEach(function (b) {
     if (b.k === "dong") return xuLyDong(b.t);
     // bảng: hàng có ô đầu là chữ Hán -> từ vựng (Chữ Hán | Bính âm | Nghĩa)
-    var viDu = [], cacMuc = [], laTuDien = false;
+    var viDu = [], cacMuc = [], laTuDien = false, bangTu = cheDoTu;
     b.hang.forEach(function (h) {
       var o = h.map(function (x) { return String(x || "").replace(/\s+/g, " ").trim(); }), coChu = o.filter(Boolean);
+      if (!cacMuc.length && !coChu.some(function (x) { return laHan(x[0]) && !TEN_COT.test(x); }) && coChu.some(function (x) { return COT_TU.test(x); })) bangTu = true;
       if (coChu.length > 1 && coChu.every(function (x) { return TEN_COT.test(x); })) { viDu = o.map(function (x) { return COT_VI_DU.test(x); }); return; }
       var iz = o.findIndex(function (x) { return x && laHan(x[0]); });
       if (iz < 0) return;
@@ -336,13 +389,18 @@ function tachBai(khoi) {
         if (j === iz || !x || /^\d+\s*[.、)）]?$/.test(x)) return;  // cột số thứ tự không phải nghĩa
         // ô khác cũng mở đầu bằng chữ Hán: câu giải nghĩa hay câu ví dụ của từ
         if (laHan(x[0])) { if (!laDangKhac(zh, x)) them.push({ l: viDu[j] || (them.length && !viDu.some(Boolean)) ? "vi-du" : "giai-nghia", o: h[j] }); return; }
-        var p = layBinhAm(x.replace(/[，。]/g, " "), demHan(zh));
+        var p = layBinhAmCau(x.replace(/[，。]/g, " "), zh, true);
         // "Sī xīn , ,z c, s, zh": bính âm đủ rồi, phần sau là ghi chú phát âm
         if (!py && p && p.du && (!p.con || (!coDauViet(p.con) && boDau(p.py.join("")).s !== p.py.join("").toLowerCase()))) { py = p.py; if (p.con) ghiChuBo.push(p.con); }
-        else if (!vi) vi = x;
+        else if (!vi) {
+          // bính âm thiếu hay thừa chữ so với chữ Hán mà cột sau còn chữ: không phải nghĩa, bỏ ra để máy điền lại
+          var q = py ? null : layBinhAm(x, 200);
+          if (q && !q.con && q.py.length > 1 && o.slice(j + 1).some(function (y) { return /[A-Za-zÀ-ỹ]/.test(y); })) pyThieu.push(x);
+          else vi = x;
+        }
       });
       var muc = mucMoi(zh, py, vi.replace(/^[,，\s]+/, ""), true);
-      cacMuc.push(muc);
+      muc.day = o[iz]; cacMuc.push(muc);
       if (!vi) muc.thieuVi = true;
       if (them.length) {
         laTuDien = true;
@@ -350,6 +408,14 @@ function tachBai(khoi) {
       }
     });
     if (laTuDien) cacMuc.forEach(function (m) { m.the = true; });
+    // bảng mà các hàng là câu: xếp cả bảng vào Bài đọc theo đúng thứ tự, từ ngắn thì có thêm ở Từ vựng
+    else if (!bangTu && cacMuc.filter(function (m) { return laHangCau(m.day); }).length >= Math.max(1, cacMuc.length * 0.2)) {
+      cacMuc.forEach(function (m) {
+        cau.push({ zh: m.day, py: m.py, vi: m.vi, tt: m.tt, hang: true }); cauBang++;
+        if (laTuNgan(m.day)) tuBang++; else tu.splice(tu.indexOf(m), 1);
+      });
+    }
+    cacMuc.forEach(function (m) { delete m.day; });
     cuoi = null;
   });
   // dòng gõ dở (lẫn chữ gõ nhầm) mà dòng ngay sau là câu viết lại đúng thì bỏ dòng gõ dở:
@@ -370,7 +436,7 @@ function tachBai(khoi) {
   var cauRa = [];
   cau.forEach(function (c) {
     var zc = catCauHan(c.zh);
-    if (zc.length > 1 && demHan(c.zh) > 30) {
+    if (zc.length > 1 && demHan(c.zh) > 30 && !c.hang) {
       var vc = catCauViet(c.vi);
       if (!c.vi || vc.length === zc.length) {
         var pc = c.py ? catCauPy(c.py, zc) : null;
@@ -380,6 +446,8 @@ function tachBai(khoi) {
     }
     cauRa.push(c);
   });
+  if (cauBang) bao.push("Bảng trong file có câu, nên em xếp " + cauBang + " hàng vào Bài đọc" + (tuBang ? ", trong đó " + tuBang + " từ ngắn có thêm ở Từ vựng" : "") + ".");
+  if (pyThieu.length) bao.push("Có " + pyThieu.length + " ô bính âm không khớp số chữ Hán, máy điền lại (vd " + pyThieu[0].slice(0, 40) + ").");
   if (pyDo.length) bao.push("Có " + pyDo.length + " câu giải nghĩa chỉ có bính âm cho vài chữ, máy điền lại đủ cả câu (vd " + pyDo[0] + ").");
   if (ghiChuBo.length) bao.push("Bỏ qua ghi chú phát âm: " + ghiChuBo.slice(0, 3).join(" · ") + (ghiChuBo.length > 3 ? " …" : "") + ".");
   if (soGio) bao.push("Bỏ qua " + soGio + " dòng giờ nhắn tin (vd " + viDuGio + ").");

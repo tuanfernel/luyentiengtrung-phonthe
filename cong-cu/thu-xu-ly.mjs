@@ -142,6 +142,37 @@ for (const [zh, py] of [
   thu(zh + " đọc " + py + (ra === py ? "" : " (đang ra " + ra + ")"), ra === py);
 }
 
+// 5e. Bảng 3 cột mà các hàng là câu (Google Doc 25/12/2026): phải vào Bài đọc, không chỉ nằm ở Từ vựng
+{
+  const am = c => c.chu.map(x => x[1]).filter(Boolean).join(" ");
+  const b1 = { k: "bang", hang: [["Tiếng Trung", "Pinyin", "Tiếng Việt"], ["你們吃晚飯了嗎？", "Nǐmen chī wǎnfàn le ma?", "Mọi người ăn cơm tối chưa?"], ["同修", "tóngxiū", "Đồng tu"],
+    ["我們都是大法弟子", "Wǒmen dōu shì dàfǎ dìzǐ", "Chúng ta đều là đệ tử Đại Pháp"], ["一共，總共", "yīgòng, zǒnggòng", "Tổng cộng"],
+    ["這裡一共有 6 個學生和一個老師", "Zhèlǐ yīgòng yǒu liù gè xuéshēng hé yīgè lǎoshī", "Ở đây tổng cộng có 6 học sinh và một giáo viên"], ["我寫好了", "Wǒ xiě hǎo le", "Tôi viết xong rồi"],
+    ["今天上學遲到，是因為我沒有把握時間。", "Jīntiān shàngxué chídào, shì yīnwèi wǒ méiyǒu bǎwò shíjiān.", "Hôm nay đi học muộn là vì tôi không nắm bắt tốt thời gian."]] };
+  const k1 = X.xuLy([{ k: "dong", t: "" }, b1], td);
+  thu("bảng câu: đủ 7 hàng vào Bài đọc, đúng thứ tự (đang ra " + k1.cau.length + ")", k1.cau.map(c => c.zh).join("|") === b1.hang.slice(1).map(h => h[0]).join("|"));
+  thu("bảng câu: từ ngắn có thêm trong Từ vựng, câu thì không (" + k1.tu.map(c => c.zh).join("|") + ")", k1.tu.map(c => c.zh).join("|") === "同修|一共，總共");
+  thu("bảng câu: không thành thẻ từ điển, nghĩa giữ nguyên", !k1.muc && k1.cau[0] && k1.cau[0].vi === "Mọi người ăn cơm tối chưa?");
+  const so = k1.cau.concat(k1.tu).find(c => /6/.test(c.zh));
+  thu("số 6 trong câu không làm lệch bính âm (" + am(so) + ")", am(so) === "zhè lǐ yī gòng yǒu gè xué shēng hé yī gè lǎo shī" && so.vi.startsWith("Ở đây"));
+
+  const b2 = [{ k: "bang", hang: [["Tiếng Trung", "Pinyin", "Dịch nghĩa tiếng Việt"], ["修煉真的不容易。", "Xiūliàn zhēn de bù róngyì.", "Tu luyện thực sự không dễ dàng."],
+    ["沒注意到，", "méi zhùyì dào,", "không chú ý tới,"], ["最近實在忙得天昏地暗，", "Zuìjìn shízài máng de tiānhūndìàn,", "Dạo này thực sự bận rộn,"]] },
+    { k: "dong", t: "2. Hai thành ngữ" }, { k: "bang", hang: [["Tiếng Trung", "Pinyin", "Dịch nghĩa tiếng Việt"], ["順其自然", "shùn qí zìrán", "Thuận theo tự nhiên"], ["飲水思源", "yǐn shuǐ sī yuán", "Uống nước nhớ nguồn"]] }];
+  const k2 = X.xuLy(b2, td);
+  thu("bảng câu giữ dấu câu của thầy (" + k2.cau.map(c => c.zh).join("|") + ")", k2.cau.map(c => c.zh).join("|") === "修煉真的不容易。|沒注意到，|最近實在忙得天昏地暗，");
+  thu("bảng thành ngữ vào Từ vựng (" + k2.tu.map(c => c.zh).join("|") + ")", k2.tu.map(c => c.zh).join("|") === "順其自然|飲水思源");
+  thu("dòng \"2. Hai thành ngữ\" là tên mục, không báo là dòng thừa", !k2.bao.some(x => /không gắn được/.test(x)));
+  const tt = k2.cau.concat(k2.tu).find(c => /天昏地暗/.test(c.zh));
+  thu("tiānhūndìàn thiếu dấu cách âm vẫn đọc được (" + am(tt) + " | " + tt.vi + ")", am(tt) === "zuì jìn shí zài máng de tiān hūn dì àn" && !tt.py_may && tt.vi === "Dạo này thực sự bận rộn,");
+  // bính âm trong ô thiếu chữ: không được lấy làm nghĩa
+  const k3 = X.xuLy([{ k: "bang", hang: [["同修們好", "tóngxiū hǎo", "Chào các đồng tu"]] }], td).tu[0];
+  thu("bính âm thiếu chữ không bị lấy làm nghĩa (" + k3.vi + ")", k3.vi === "Chào các đồng tu");
+  // bảng toàn từ: vẫn chỉ là từ vựng
+  const k4 = X.xuLy([{ k: "dong", t: "我是學生。" }, { k: "bang", hang: [["同修", "tóngxiū", "Đồng tu"], ["大法弟子，", "dàfǎ dìzǐ", "Đệ tử Đại Pháp"], ["越南人", "Yuènán rén", "Người Việt"]] }], td);
+  thu("bảng toàn từ vẫn chỉ ở Từ vựng", k4.cau.length === 1 && k4.tu.length === 3);
+}
+
 // 6. Dấu phiên bản trong app/index.html phải khớp các file phần quản lý, không thì iPad dùng bản cũ đang giữ trong bộ nhớ đệm
 {
   const { createHash } = await import("crypto");
