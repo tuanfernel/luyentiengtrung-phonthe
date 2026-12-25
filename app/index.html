@@ -451,7 +451,7 @@ body.dang-ghi #lop .lt{opacity:.5;pointer-events:none}
 <aside id="lop" aria-label="Bài đọc của lớp" hidden></aside>
 <div id="ghi" aria-label="Đang ghi âm" hidden></div>
 <div id="popup" role="dialog" aria-modal="true" aria-labelledby="pp-td"><div class="cs"></div></div>
-<script>window.TAPDOC_DS=[{"ma": "b1", "ngay": "2026-12-18", "ghichu": "Bài mẫu (anh sửa ghi chú sau)", "nguon": "https://docs.google.com/document/d/1L1Lf7-GEGbHVvJFq6ypn-g4wBk3z9kJxP4vdIE6ioJE/edit"}, {"ma": "b2", "ngay": "2026-12-21", "ghichu": "Bài mẫu bản 2 (file OneDrive, chờ anh duyệt)", "nguon": "https://1drv.ms/w/c/21979389be71e5ac/IQB37A912sDVRKiKf-H1Dm65AWJp9BRTMPiU98X3EI0QkW8"}];window.TAPDOC_GIONG=[{"ma": "zh-TW-HsiaoChenNeural", "ten": "Hiểu Trân (nữ)", "vung": "Đài Loan"}, {"ma": "zh-TW-YunJheNeural", "ten": "Vân Triết (nam)", "vung": "Đài Loan"}, {"ma": "zh-CN-XiaoxiaoNeural", "ten": "Hiểu Hiểu (nữ)", "vung": "Bắc Kinh"}, {"ma": "zh-CN-YunjianNeural", "ten": "Vân Kiện (nam)", "vung": "Bắc Kinh"}];window.TAPDOC_PB="1849dcf0ea5d7b7011bd5a62";</script>
+<script>window.TAPDOC_DS=[{"ma": "b1", "ngay": "2026-12-18", "ghichu": "Bài mẫu (anh sửa ghi chú sau)", "nguon": "https://docs.google.com/document/d/1L1Lf7-GEGbHVvJFq6ypn-g4wBk3z9kJxP4vdIE6ioJE/edit"}, {"ma": "b2", "ngay": "2026-12-21", "ghichu": "Bài mẫu bản 2 (file OneDrive, chờ anh duyệt)", "nguon": "https://1drv.ms/w/c/21979389be71e5ac/IQB37A912sDVRKiKf-H1Dm65AWJp9BRTMPiU98X3EI0QkW8"}];window.TAPDOC_GIONG=[{"ma": "zh-TW-HsiaoChenNeural", "ten": "Hiểu Trân (nữ)", "vung": "Đài Loan"}, {"ma": "zh-TW-YunJheNeural", "ten": "Vân Triết (nam)", "vung": "Đài Loan"}, {"ma": "zh-CN-XiaoxiaoNeural", "ten": "Hiểu Hiểu (nữ)", "vung": "Bắc Kinh"}, {"ma": "zh-CN-YunjianNeural", "ten": "Vân Kiện (nam)", "vung": "Bắc Kinh"}];window.TAPDOC_PB="18494c21ea5d7b7011bd5a62";</script>
 <script src="data/b1.js?v=67cd63a11f"></script>
 <audio id="au-b1-zh-TW-HsiaoChenNeural-cau" src="audio/b1-zh-TW-HsiaoChenNeural-cau.mp3?v=e3ee2e8aa0" preload="none"></audio>
 <audio id="au-b1-zh-TW-HsiaoChenNeural-tu" src="audio/b1-zh-TW-HsiaoChenNeural-tu.mp3?v=a16c63f99d" preload="none"></audio>
@@ -586,7 +586,9 @@ function veBai(){
   var b=B(),el=$("#bai");
   if(dangTai){el.innerHTML='<div class="trong">Đang tải bài...</div>';return}
   if(!b){el.innerHTML='<div class="trong">Chưa có buổi học. Bấm nút + ở góc trên để gắn link bài.</div>';return}
-  if(phan==="cau"){
+  if(phan==="cau"&&!b.cau.length){
+    el.innerHTML='<div class="trong">Bài này chỉ có từ vựng, không có câu đọc. Bấm <b>Từ vựng</b> ở trên để học.</div>';
+  }else if(phan==="cau"){
     el.innerHTML=b.muc?veMuc(b):b.cau.map(function(c,i){return veCau(c,i,"",'<span class="so">'+(i+1)+'</span>')}).join("");
   }else if(!b.tu.length){
     el.innerHTML='<div class="trong">Bài này chưa có từ vựng. Bài dán chữ hay file không có bảng từ vựng thì mục này để trống. Bấm <b>Bài đọc</b> để quay lại bài.</div>';
