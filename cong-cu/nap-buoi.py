@@ -5,21 +5,23 @@ Dùng:  python3 nap-buoi.py --nguon <link Google Doc hoặc đường dẫn .doc
 Việc làm: tải file, tách câu (chữ Hán / bính âm / tiếng Việt) và bảng từ vựng, gắn bính âm cho từng chữ
 (theo bính âm trong file, lệch mới dùng pypinyin), cho máy đọc bằng các giọng trong GIONG, ghi
 app/data/<ma>.js, app/audio/<ma>-<giong>-<phan>.mp3, cập nhật app/data/danh-sach.js và dựng lại app/index.html.
-Giọng: có khoá Azure Speech ở ~/.config/tapdoc/azure.env (AZURE_SPEECH_KEY, AZURE_SPEECH_REGION) thì dùng
-Azure chính thức; không có hoặc lỗi thì dùng dịch vụ đọc của Microsoft Edge (gói edge-tts, không chính thức).
+Giọng: Azure Speech, khoá ở ~/.config/tapdoc/azure.env (AZURE_SPEECH_KEY, AZURE_SPEECH_REGION). Kịch bản đọc (nghỉ, tốc độ)
+lấy từ app/xu-ly.js qua kich-ban.mjs nên công cụ và app đọc y như nhau.
 Bản đã đọc được lưu kèm .moc.json nên lần sau không đọc lại.
+Thu lại giọng cho bài đã có, giữ nguyên chữ:  python3 nap-buoi.py --thu-lai b1 b2
 """
-import argparse, asyncio, json, os, re, subprocess, sys, tempfile, unicodedata, urllib.request
-import docx, edge_tts
+import argparse, json, os, re, subprocess, sys, tempfile, time, unicodedata, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+import docx
 from pypinyin import pinyin, Style
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(GOC, "app")
-GIONG = [  # ma, ten hien, vung
-    ("zh-TW-HsiaoChenNeural", "Hiểu Trân (nữ)", "Đài Loan"),
-    ("zh-TW-YunJheNeural", "Vân Triết (nam)", "Đài Loan"),
-    ("zh-CN-XiaoxiaoNeural", "Hiểu Hiểu (nữ)", "Bắc Kinh"),
-    ("zh-CN-YunjianNeural", "Vân Kiện (nam)", "Bắc Kinh"),
+GIONG = [  # ma, ten hien, vung, giong cu cung vung cung nam nu (bai chua thu lai thi app dung tam)
+    ("zh-TW-HsiaoChen:DragonLatestNeural", "Hiểu Trân (nữ)", "Đài Loan", ["zh-TW-HsiaoChenNeural"]),
+    ("zh-TW-YunJheNeural", "Vân Triết (nam)", "Đài Loan", []),
+    ("zh-CN-Xiaoyue:DragonHDOmniLatestNeural", "Hiểu Duyệt (nữ)", "Bắc Kinh", ["zh-CN-XiaoxiaoNeural"]),
+    ("zh-CN-Yunqi:DragonHDOmniLatestNeural", "Vân Kỳ (nam)", "Bắc Kinh", ["zh-CN-YunjianNeural"]),
 ]
 HAN = lambda c: "\u3400" <= c <= "\u9fff" or "\uf900" <= c <= "\ufaff"
 VIET = set("ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđ")
@@ -129,30 +131,71 @@ def gan_pinyin(zh, py_doc):
         pos += len(norm(hit))
     return out, khop and pos == len(doc)
 
-async def doc_giong(text, giong, mp3, lan=4):
+def kich_ban(ds, giong, loai, bai, cham=False):
+    """Kịch bản đọc của app (hàm kichBan trong app/xu-ly.js): các khúc { ds, noi, ssml } và nhịp đọc."""
+    vao = json.dumps({"ds": ds, "giong": giong, "loai": loai, "bai": bai, "cham": cham}, ensure_ascii=False)
+    r = subprocess.run(["node", os.path.join(GOC, "cong-cu", "kich-ban.mjs")], input=vao, capture_output=True, text=True, check=True)
+    return json.loads(r.stdout)
+
+def doc_phan(ds, giong, loai, bai, mp3, cham=False):
+    """Đọc một phần (câu hay từ vựng): thu từng khúc, nối lại, trả mốc thời gian từng chữ của từng dòng."""
+    kb = kich_ban(ds, giong, loai, bai, cham)
     luu = mp3 + ".moc.json"
-    if os.path.exists(mp3) and os.path.exists(luu):
-        d = json.load(open(luu, encoding="utf-8"))
-        if d.get("text") == text:
-            print("  dùng lại", os.path.basename(mp3))
-            return [tuple(x) for x in d["moc"]]
-    if khoa_azure():
-        try:
-            moc = await asyncio.wait_for(asyncio.to_thread(_doc_azure, text, giong, mp3), timeout=300)
-            json.dump({"text": text, "moc": moc}, open(luu, "w", encoding="utf-8"), ensure_ascii=False)
-            print("  đọc bằng khoá Azure chính thức:", os.path.basename(mp3))
-            return moc
-        except Exception as e:
-            print(f"  {giong}: Azure lỗi ({type(e).__name__}: {e}), chuyển sang edge-tts")
-    for k in range(lan):
-        try:
-            moc = await asyncio.wait_for(_doc_giong(text, giong, mp3), timeout=150)
-            json.dump({"text": text, "moc": moc}, open(luu, "w", encoding="utf-8"), ensure_ascii=False)
-            return moc
-        except Exception as e:
-            print(f"  {giong}: máy chủ giọng đọc ngắt ({type(e).__name__}), thử lại lần {k + 2}...")
-            await asyncio.sleep(5 * (k + 1))
-    return None
+    dau = [k["ssml"] for k in kb["khuc"]]
+    cu = json.load(open(luu, encoding="utf-8")) if os.path.exists(mp3) and os.path.exists(luu) else {}
+    if cu.get("ssml") == dau:
+        print("  dùng lại", os.path.basename(mp3))
+        return cu["doan"], kb["nhip"]
+    doan, tieng, bu = [], b"", 0.0
+    for k in kb["khuc"]:
+        for lan in range(5):
+            try:
+                audio, moc = _doc_azure(k["ssml"])
+                break
+            except Exception as e:
+                if lan == 4:
+                    raise
+                print(f"  {giong}: Azure lỗi ({e}), thử lại...")
+                time.sleep(20 if re.search("429|too many|throttl", str(e), re.I) else 3)
+        t, start = tinh_moc(k["noi"], moc), 0
+        for i in k["ds"]:
+            tt = [None if x is None else round(x + bu, 3) for x in t[start:start + len(ds[i])]]
+            doan.append({"s": next((x for x in tt if x is not None), None), "t": tt})
+            start += len(ds[i]) + 1
+        tieng += audio
+        bu += len(audio) / 6000  # mp3 48 kbit/giây
+    for i, r in enumerate(doan):  # điểm kết thúc câu = đầu câu sau
+        r["e"] = next((x["s"] for x in doan[i + 1:] if x["s"] is not None), None)
+    tho = mp3 + ".tho.mp3"
+    open(tho, "wb").write(tieng)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tho, "-ac", "1", "-b:a", "40k", mp3], check=True)
+    os.remove(tho)
+    json.dump({"ssml": dau, "doan": doan}, open(luu, "w", encoding="utf-8"), ensure_ascii=False)
+    print("  đọc xong", os.path.basename(mp3), round(bu), "giây")
+    return doan, kb["nhip"]
+
+def thu_giong(ma, cau, tu, muc=None):
+    def mot(g):  # 4 giọng thu cùng lúc
+        ra = {}
+        for p, ds in (("cau", [c["zh"] for c in cau]), ("tu", [w["zh"] for w in tu])):
+            if ds:
+                ten = f"{ma}-{g.replace(':', '-')}-{p}.mp3"
+                doan, nhip = doc_phan(ds, g, p, {"cau": cau, "muc": muc}, os.path.join(APP, "audio", ten))
+                ten2 = ten.replace(".mp3", "-cham.mp3")  # bản riêng cho nút Chậm
+                doan2, _ = doc_phan(ds, g, p, {"cau": cau, "muc": muc}, os.path.join(APP, "audio", ten2), True)
+                ra[p] = {"file": "audio/" + ten, "nhip": nhip, "doan": doan, "cham": {"file": "audio/" + ten2, "doan": doan2}}
+        return ra
+    ma_giong = [g for g, *_ in GIONG]
+    with ThreadPoolExecutor(len(ma_giong)) as ex:
+        return dict(zip(ma_giong, ex.map(mot, ma_giong)))
+
+def ghi_bai(buoi):
+    with open(os.path.join(APP, "data", f"{buoi['ma']}.js"), "w", encoding="utf-8") as f:
+        f.write("window.TAPDOC=window.TAPDOC||{};TAPDOC[" + json.dumps(buoi["ma"]) + "]=" + json.dumps(buoi, ensure_ascii=False) + ";\n")
+
+def doc_bai(ma):
+    s = open(os.path.join(APP, "data", f"{ma}.js"), encoding="utf-8").read()
+    return json.loads(s[s.index("=", s.index("TAPDOC[")) + 1:].strip().rstrip(";"))
 
 def khoa_azure():
     """Đọc khoá Azure Speech từ ~/.config/tapdoc/azure.env (NGOÀI repo, không bao giờ đưa vào app)."""
@@ -168,11 +211,12 @@ def khoa_azure():
         return d["AZURE_SPEECH_KEY"], d["AZURE_SPEECH_REGION"]
     return None
 
-def _doc_azure(text, giong, mp3):
+def _doc_azure(ssml):
     import azure.cognitiveservices.speech as sdk
-    key, region = khoa_azure()
-    cfg = sdk.SpeechConfig(subscription=key, region=region)
-    cfg.speech_synthesis_voice_name = giong
+    khoa = khoa_azure()
+    if not khoa:
+        sys.exit("Chưa có khoá Azure Speech ở ~/.config/tapdoc/azure.env")
+    cfg = sdk.SpeechConfig(subscription=khoa[0], region=khoa[1])
     cfg.set_speech_synthesis_output_format(sdk.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3)
     may = sdk.SpeechSynthesizer(speech_config=cfg, audio_config=None)
     moc = []
@@ -182,66 +226,28 @@ def _doc_azure(text, giong, mp3):
             a = evt.audio_offset / 1e7
             moc.append((a, a + evt.duration.total_seconds(), evt.text))
     may.synthesis_word_boundary.connect(ranh_gioi)
-    kq = may.speak_text_async(text).get()
+    kq = may.speak_ssml_async(ssml).get()
     if kq.reason != sdk.ResultReason.SynthesizingAudioCompleted:
         raise RuntimeError(str(kq.cancellation_details.error_details if kq.cancellation_details else kq.reason))
-    tho = mp3 + ".tho.mp3"
-    open(tho, "wb").write(kq.audio_data)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tho, "-ac", "1", "-b:a", "40k", mp3], check=True)
-    os.remove(tho)
     if not moc:
         raise RuntimeError("không có mốc thời gian từng chữ")
-    return moc
-
-async def _doc_giong(text, giong, mp3):
-    com = edge_tts.Communicate(text, giong, boundary="WordBoundary")
-    moc, tho = [], mp3 + ".tho.mp3"
-    with open(tho, "wb") as f:
-        async for ch in com.stream():
-            if ch["type"] == "audio":
-                f.write(ch["data"])
-            elif ch["type"] == "WordBoundary":
-                moc.append((ch["offset"] / 1e7, (ch["offset"] + ch["duration"]) / 1e7, ch["text"]))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tho, "-ac", "1", "-b:a", "40k", mp3], check=True)
-    os.remove(tho)
-    return moc
-
-async def doc_tung_dong(dong, sep, giong, mp3):
-    """Dự phòng khi máy chủ từ chối đọc cả bài: đọc từng câu rồi ghép, cộng dồn mốc thời gian."""
-    tmp = tempfile.mkdtemp()
-    moc, bu, ds_file = [], 0.0, []
-    for i, d in enumerate(dong):
-        f = os.path.join(tmp, f"{i:03d}.mp3")
-        m = await doc_giong(d + sep.strip(), giong, f)
-        if m is None:
-            print("  câu", i + 1, "vẫn không đọc được")
-            return None
-        dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f],
-                                   capture_output=True, text=True).stdout.strip())
-        moc += [(a + bu, b + bu, w) for a, b, w in m]
-        bu += dur
-        ds_file.append(f)
-    lst = os.path.join(tmp, "ds.txt")
-    open(lst, "w").write("".join(f"file '{f}'\n" for f in ds_file))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-ac", "1", "-b:a", "40k", mp3], check=True)
-    json.dump({"text": sep.join(dong), "moc": moc}, open(mp3 + ".moc.json", "w", encoding="utf-8"), ensure_ascii=False)
-    return moc
+    return kq.audio_data, moc
 
 def tinh_moc(text, moc):
     """Gán thời điểm bắt đầu cho từng ký tự của text theo mốc từng từ."""
     t = [None] * len(text)
-    cur = 0
+    cur = truoc = 0
     for a, b, w in moc:
         i = text.find(w, cur)
         if i < 0:
             continue
         n = len(w)
         for k in range(n):
-            t[i + k] = round(a + (b - a) * k / n, 3)
+            t[i + k] = truoc = max(truoc, round(a + (b - a) * k / n, 3))  # có lúc dịch vụ báo mốc lùi lại
         cur = i + n
     return t
 
-async def nap(a):
+def nap(a):
     lech, muc = [], None
     if a.json:
         # bài đã được bộ xử lý của app (app/xu-ly.js) tách sẵn: có đủ chữ, bính âm, chú âm Đài Loan, tiếng Việt
@@ -260,41 +266,10 @@ async def nap(a):
         sys.exit("Không tìm thấy câu tiếng Trung nào trong file.")
     os.makedirs(os.path.join(APP, "audio"), exist_ok=True)
     os.makedirs(os.path.join(APP, "data"), exist_ok=True)
-    phan = {"cau": [c["zh"] for c in cau], "tu": [w["zh"] for w in tu]}
-    am = {}
-    for g, ten, vung in GIONG:
-        am[g] = {}
-        for p, ds in phan.items():
-            if not ds:
-                continue
-            sep = "\n" if p == "cau" else "。\n"
-            text = sep.join(ds)
-            noi = text.replace("／", "、").replace("/", "、")  # đọc cả hai phương án, cùng độ dài để khớp vị trí
-            mp3 = os.path.join(APP, "audio", f"{a.ma}-{g}-{p}.mp3")
-            moc = await doc_giong(noi, g, mp3)
-            if moc is None:
-                print("  thử đọc từng câu cho", g, p)
-                moc = await doc_tung_dong(noi.split(sep), sep, g, mp3)
-            if moc is None:
-                print("  BỎ QUA giọng", g, p, "(máy chủ không trả tiếng)")
-                continue
-            t = tinh_moc(noi, moc)
-            ra, start = [], 0
-            for s in ds:
-                tt = t[start:start + len(s)]
-                co = [x for x in tt if x is not None]
-                ra.append({"s": co[0] if co else None, "t": tt})
-                start += len(s) + len(sep)
-            for k, r in enumerate(ra):  # điểm kết thúc câu = đầu câu sau
-                nxt = next((x["s"] for x in ra[k + 1:] if x["s"] is not None), None)
-                r["e"] = nxt
-            am[g][p] = {"file": f"audio/{a.ma}-{g}-{p}.mp3", "doan": ra}
-            print("  đọc xong", g, p, len(moc), "từ")
-    am = {g: v for g, v in am.items() if v}
+    am = thu_giong(a.ma, cau, tu, muc)
     buoi = {"ma": a.ma, "ngay": a.ngay, "ghichu": a.ghichu, "nguon": a.nguon, "cau": cau, "tu": tu, "am": am}
     if muc: buoi["muc"] = muc  # bài có bảng kiểu từ điển: các thẻ
-    with open(os.path.join(APP, "data", f"{a.ma}.js"), "w", encoding="utf-8") as f:
-        f.write("window.TAPDOC=window.TAPDOC||{};TAPDOC[" + json.dumps(a.ma) + "]=" + json.dumps(buoi, ensure_ascii=False) + ";\n")
+    ghi_bai(buoi)
     dsf = os.path.join(APP, "data", "danh-sach.json")
     ds = json.load(open(dsf, encoding="utf-8")) if os.path.exists(dsf) else []
     ds = [x for x in ds if x["ma"] != a.ma] + [{"ma": a.ma, "ngay": a.ngay, "ghichu": a.ghichu, "nguon": a.nguon}]
@@ -311,16 +286,16 @@ def dau_van(duong):
 
 def dung_index(ds):
     mau = open(os.path.join(GOC, "cong-cu", "mau-index.html"), encoding="utf-8").read()
-    gi = [{"ma": g, "ten": t, "vung": v} for g, t, v in GIONG]
+    gi = [{"ma": g, "ten": t, "vung": v, **({"cu": cu} if cu else {})} for g, t, v, cu in GIONG]
     # một dấu chung cho các file tải thêm: phần quản lý (quan-ly.js, xu-ly.js, bảng chú âm) và phần ghi âm
     pb = "".join(dau_van(f)[:4] for f in ("quan-ly.js", "xu-ly.js", "tu-dien/tw.txt", "tu-dien/gian-phon.txt", "ghi-am.js", "ghi-mp3.js", "thu-vien/lame.min.js") if os.path.exists(os.path.join(APP, f)))
     the = ["<script>window.TAPDOC_DS=" + json.dumps(ds, ensure_ascii=False) + ";window.TAPDOC_GIONG=" + json.dumps(gi, ensure_ascii=False) + ";window.TAPDOC_PB=" + json.dumps(pb) + ";</script>"]
     for b in ds:
         js = f'data/{b["ma"]}.js'
         the.append(f'<script src="{js}?v={dau_van(js)}"></script>')
-        for g, _, _ in GIONG:
-            for p in ("cau", "tu"):
-                am = f'audio/{b["ma"]}-{g}-{p}.mp3'
+        for g, *_ in GIONG:
+            for p in ("cau", "tu", "cau-cham", "tu-cham"):
+                am = f'audio/{b["ma"]}-{g.replace(":", "-")}-{p}.mp3'
                 if os.path.exists(os.path.join(APP, am)):
                     the.append(f'<audio id="au-{b["ma"]}-{g}-{p}" src="{am}?v={dau_van(am)}" preload="none"></audio>')
     open(os.path.join(APP, "index.html"), "w", encoding="utf-8").write(mau.replace("<!--DU-LIEU-->", "\n".join(the)))
@@ -333,7 +308,14 @@ if __name__ == "__main__":
     ap.add_argument("--ghichu", default="")
     ap.add_argument("--ma", default=None)
     ap.add_argument("--json", default=None, help="file JSON do cong-cu/xu-ly-file.mjs tạo ra")
+    ap.add_argument("--thu-lai", nargs="+", metavar="MA", help="thu lại giọng cho bài đã có trong app/data, giữ nguyên chữ")
     a = ap.parse_args()
+    if a.thu_lai:
+        for ma in a.thu_lai:
+            bai = doc_bai(ma)
+            bai["am"] = thu_giong(ma, bai["cau"], bai["tu"], bai.get("muc"))
+            ghi_bai(bai)
+        a.chi_index = True
     if a.chi_index:
         dung_index(json.load(open(os.path.join(APP, "data", "danh-sach.json"), encoding="utf-8")))
         print("Đã dựng lại app/index.html")
@@ -341,4 +323,4 @@ if __name__ == "__main__":
     if not a.nguon or not a.ngay:
         ap.error("cần --nguon và --ngay (hoặc --chi-index)")
     a.ma = a.ma or "b" + a.ngay.replace("-", "")
-    asyncio.run(nap(a))
+    nap(a)

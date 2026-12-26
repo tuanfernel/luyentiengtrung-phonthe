@@ -41,7 +41,7 @@ function napXuLy() {
   if (TD) return Promise.resolve();
   return (window.TAPDOC_XL ? Promise.resolve() : napScript("xu-ly.js?v=" + (APP.phienBan || "1"))).then(function () {
     // máy còn giữ bộ xử lý cũ thì tải lại bản mới, bỏ qua bộ nhớ đệm
-    if (window.TAPDOC_XL && window.TAPDOC_XL.gopBai) return;
+    if (window.TAPDOC_XL && window.TAPDOC_XL.kichBan) return;
     return napScript("xu-ly.js?v=" + Date.now());
   }).then(function () {
     X = window.TAPDOC_XL;
@@ -297,7 +297,7 @@ var BUOC = [["tai", "Tải file về"], ["doc", "Đọc chữ Hán phồn thể"
 var CHI_AI = { ai: 1, dem: 1 };  // hai bước này chỉ hiện khi file đi đường AI
 function manNap() {
   man("Đang nạp bài",
-    '<div class="thanh"><i id="q-thanh"></i></div><div class="goi-y" style="margin-bottom:8px">Khoảng 2 đến 4 phút. Anh để nguyên màn hình này, đừng đóng.</div>' +
+    '<div class="thanh"><i id="q-thanh"></i></div><div class="goi-y" style="margin-bottom:8px">Khoảng 2 đến 5 phút. Anh để nguyên màn hình này, đừng đóng.</div>' +
     '<ul class="buoc">' + BUOC.map(function (b) { return '<li class="doi" id="q-b-' + b[0] + '"' + (CHI_AI[b[0]] || b[0] === "dich" || b[0] === "tu" ? ' hidden' : "") + '><span class="dot"></span><div>' + b[1] + '<small></small></div></li>'; }).join("") + "</ul>" +
     '<div class="pp-bao" id="q-bao"></div>', false);
   soBuoc();
@@ -361,17 +361,16 @@ function veGiong() {
   return goi("ve-giong").then(function (r) { return r.json(); }).then(function (d) { veG = { ve: d.ve, vung: d.vung, luc: Date.now() }; return veG; });
 }
 function cho(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
-function doc1(text, giong) {
+function doc1(ssml) {
   return veGiong().then(function (v) {
     return new Promise(function (ok, hong) {
       var S = window.SpeechSDK, cfg = S.SpeechConfig.fromAuthorizationToken(v.ve, v.vung), moc = [];
-      cfg.speechSynthesisVoiceName = giong;
       cfg.speechSynthesisOutputFormat = S.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3;
       var may = new S.SpeechSynthesizer(cfg, null);
       may.wordBoundary = function (s, e) {
         if (e.boundaryType === S.SpeechSynthesisBoundaryType.Word || e.boundaryType === "WordBoundary") { var a = e.audioOffset / 1e7; moc.push([a, a + e.duration / 1e7, e.text]); }
       };
-      may.speakTextAsync(text, function (r) {
+      may.speakSsmlAsync(ssml, function (r) {
         may.close();
         if (r.reason === S.ResultReason.SynthesizingAudioCompleted) ok({ audio: r.audioData, moc: moc, dai: r.audioDuration / 1e7 });
         else hong(new Error(r.errorDetails || "Dịch vụ giọng đọc không trả tiếng."));
@@ -379,44 +378,41 @@ function doc1(text, giong) {
     });
   });
 }
-function doc1Lai(text, giong, lan) {
-  return doc1(text, giong).catch(function (e) {
-    if ((lan || 0) >= 3) throw e;
+function doc1Lai(ssml, lan) {
+  lan = lan || 0;
+  return doc1(ssml).catch(function (e) {
+    var ban = /429|too many|throttl|quota/i.test(e.message);
+    if (lan >= 5) throw ban ? new Error("Dịch vụ giọng đọc đang quá tải hoặc đã hết lượt miễn phí của tháng. Anh thử lại sau.") : e;
     if (/401|token|auth/i.test(e.message)) veG = null;
-    return cho(/429|too many|throttl/i.test(e.message) ? 20000 : 3000).then(function () { return doc1Lai(text, giong, (lan || 0) + 1); });
+    return cho(ban ? 20000 : 3000).then(function () { return doc1Lai(ssml, lan + 1); });
   });
 }
 // gán thời điểm bắt đầu cho từng ký tự của text theo mốc từng từ (giống tinh_moc của nap-buoi.py)
 function tinhMoc(text, moc) {
-  var t = new Array(text.length).fill(null), cur = 0;
+  var t = new Array(text.length).fill(null), cur = 0, truoc = 0;
   moc.forEach(function (m) {
     var i = text.indexOf(m[2], cur); if (i < 0 || !m[2]) return;
     var n = m[2].length;
-    for (var k = 0; k < n; k++) t[i + k] = Math.round((m[0] + (m[1] - m[0]) * k / n) * 1000) / 1000;
+    // dịch vụ đôi khi báo một từ sớm hơn từ đứng trước: không cho mốc lùi lại
+    for (var k = 0; k < n; k++) t[i + k] = truoc = Math.max(truoc, Math.round((m[0] + (m[1] - m[0]) * k / n) * 1000) / 1000);
     cur = i + n;
   });
   return t;
 }
-// đọc một phần (bài đọc hoặc từ vựng): chia nhóm cho vừa sức dịch vụ, nối tiếng lại, cộng dồn thời gian
-function docPhan(ds, sep, giong) {
-  var nhom = [[]], dem = 0;
-  ds.forEach(function (s, k) {
-    if (dem + s.length > 1200 && nhom[nhom.length - 1].length) { nhom.push([]); dem = 0; }
-    nhom[nhom.length - 1].push(k); dem += s.length + sep.length;
-  });
+// đọc một phần (bài đọc hoặc từ vựng): thu từng khúc theo kịch bản đọc, nối tiếng lại, cộng dồn thời gian
+function docPhan(ds, giong, loai, dai, cham) {
   var manh = [], bu = 0, doan = new Array(ds.length), viec = Promise.resolve();
-  nhom.forEach(function (g) {
+  X.kichBan(ds, giong, loai, dai, cham).forEach(function (g) {
     viec = viec.then(function () {
-      var noi = g.map(function (k) { return ds[k]; }).join(sep).replace(/[／/]/g, "、");
-      return doc1Lai(noi, giong).then(function (r) {
+      return doc1Lai(g.ssml).then(function (r) {
         if (!r.moc.length) throw new Error("Dịch vụ giọng đọc không trả mốc thời gian từng chữ.");
-        var t = tinhMoc(noi, r.moc), start = 0;
-        g.forEach(function (k) {
+        var t = tinhMoc(g.noi, r.moc), start = 0;
+        g.ds.forEach(function (k) {
           var s = ds[k], tt = [];
           for (var i = 0; i < s.length;) { var v = t[start + i]; tt.push(v == null ? null : Math.round((v + bu) * 1000) / 1000); i += s.codePointAt(i) > 0xffff ? 2 : 1; }
           var co = tt.filter(function (x) { return x != null; });
           doan[k] = { s: co.length ? co[0] : null, t: tt };
-          start += s.length + sep.length;
+          start += s.length + 1;
         });
         manh.push(new Uint8Array(r.audio)); bu += r.dai;
       });
@@ -486,33 +482,51 @@ function aiXepBai(chu) {
 }
 
 var ban = null;  // bài đang nạp
-// thu 4 giọng đọc cho bài; tienDo(chữ báo, tỉ lệ 0..1)
+// thu 4 giọng đọc cho bài, cả 4 cùng lúc cho nhanh, mỗi giọng hai bản: vừa và chậm (nút Chậm có bản riêng, không kéo giãn tiếng); tienDo(chữ báo, tỉ lệ 0..1). Thu đủ hết mới thay vào bài
 // chi = "tu": chỉ thu lại phần từ vựng (anh bỏ bớt từ máy chọn), giữ nguyên tiếng bài đọc
 function thuGiong(b, tienDo, chi) {
-  if (!chi) { b.am = {}; b._tieng = {}; }
-  else Object.keys(b.am).forEach(function (g) { delete b.am[g][chi]; delete b._tieng[g + "-" + chi]; if (!Object.keys(b.am[g]).length) delete b.am[g]; });
-  return Promise.all([window.SpeechSDK ? null : napScript(SDK), veGiong()]).then(function () {
-    var phan = [["cau", b.cau.map(function (c) { return c.zh; }), "\n"], ["tu", b.tu.map(function (w) { return w.zh; }), "。\n"]].filter(function (p) { return p[1].length && (!chi || p[0] === chi); });
-    var viec = Promise.resolve(), tong = GIONG.length * phan.length, xong = 0, ghi = {};
-    GIONG.forEach(function (g) {
-      var ten = g.vung + " " + (/\(nam\)/.test(g.ten) ? "nam" : "nữ");
-      phan.forEach(function (p) {
-        viec = viec.then(function () {
-          ghi[g.ma] = ten + " ...";
-          tienDo(GIONG.map(function (x) { return ghi[x.ma] || ""; }).filter(Boolean).join(" · "), xong / tong);
-          return docPhan(p[1], p[2], g.ma).then(function (r) {
-            b.am[g.ma] = b.am[g.ma] || {};
-            b.am[g.ma][p[0]] = { doan: r.doan };
-            b._tieng[g.ma + "-" + p[0]] = r.tieng;
-            xong++;
-            if (p === phan[phan.length - 1]) ghi[g.ma] = ten + " ✓";
-            tienDo(GIONG.map(function (x) { return ghi[x.ma] || ""; }).filter(Boolean).join(" · "), xong / tong);
+  var am = {}, tieng = {};
+  return Promise.all([window.SpeechSDK ? null : napScript(SDK), veGiong(), napXuLy()]).then(function () {
+    var phan = [["cau", b.cau.map(function (c) { return c.zh; }), X.nghiDai(b)], ["tu", b.tu.map(function (w) { return w.zh; })]].filter(function (p) { return p[1].length && (!chi || p[0] === chi); });
+    var tong = GIONG.length * phan.length * 2, xong = 0, ghi = {}, thoi = false;
+    var bao = function () { tienDo(GIONG.map(function (x) { return ghi[x.ma]; }).join(" · "), tong ? xong / tong : 1); };
+    GIONG.forEach(function (g) { ghi[g.ma] = g.vung + " " + (/\(nam\)/.test(g.ten) ? "nam" : "nữ") + " ..."; am[g.ma] = {}; });
+    bao();
+    return Promise.all(GIONG.map(function (g) {
+      return phan.reduce(function (viec, p) {
+        return viec.then(function () {
+          if (thoi) return;
+          return docPhan(p[1], g.ma, p[0], p[2]).then(function (r) {
+            am[g.ma][p[0]] = { nhip: X.NHIP, doan: r.doan }; tieng[g.ma + "-" + p[0]] = r.tieng;
+            xong++; bao();
+            return thoi ? null : docPhan(p[1], g.ma, p[0], p[2], true);
+          }).then(function (r) {
+            if (!r) return;
+            am[g.ma][p[0]].cham = { doan: r.doan }; tieng[g.ma + "-" + p[0] + "-cham"] = r.tieng;
+            xong++; if (p === phan[phan.length - 1]) ghi[g.ma] = ghi[g.ma].replace("...", "✓");
+            bao();
           });
         });
+      }, Promise.resolve()).catch(function (e) { thoi = true; throw e; });
+    }));
+  }).then(function () {
+    if (!chi) { b.am = am; b._tieng = tieng; return; }
+    GIONG.forEach(function (g) { b.am[g.ma] = b.am[g.ma] || {}; delete b.am[g.ma][chi]; delete b._tieng[g.ma + "-" + chi]; delete b._tieng[g.ma + "-" + chi + "-cham"]; Object.assign(b.am[g.ma], am[g.ma]); if (!Object.keys(b.am[g.ma]).length) delete b.am[g.ma]; });
+    Object.assign(b._tieng, tieng);
+  });
+}
+// đưa tiếng vừa thu lên máy chủ. Tên file mới mỗi lần thu, vì máy học viên giữ file tiếng cũ tới 1 năm
+function luuTieng(b, tienDo) {
+  var ten = Object.keys(b._tieng), lan = Date.now().toString(36), xong = 0;
+  tienDo(0, ten.length);
+  return ten.reduce(function (viec, k) {
+    return viec.then(function () {
+      var m = k.match(/^(.*)-(cau|tu)(-cham)?$/), o = b.am[m[1]][m[2]], tenFile = b.ma + "-" + k.replace(/:/g, "-") + "-" + lan;
+      return goi("am/" + tenFile, { method: "PUT", headers: { "content-type": "audio/mpeg" }, body: b._tieng[k] }).then(function () {
+        (m[3] ? o.cham : o).file = "api/am/" + tenFile; tienDo(++xong, ten.length);
       });
     });
-    return viec;
-  });
+  }, Promise.resolve());
 }
 function napBai(f) {
   var ds = [];
@@ -892,22 +906,7 @@ function luu() {
     .then(function () { b._doiChu = false; })
     : boTu ? thuGiong(b, function (ghi, p) { bao($("#q-bao"), "Đang thu lại giọng đọc từ vựng " + Math.round(p * 100) + "%: " + ghi, true); }, "tu")
     : Promise.resolve();
-  var ten = [], xong = 0;
-  var viec = dau.then(function () {
-    ten = Object.keys(b._tieng); bao($("#q-bao"), "Đang lưu tiếng đọc 0/" + ten.length + "...", true);
-    var v = Promise.resolve();
-    ten.forEach(function (k) {
-      v = v.then(function () {
-        var tenFile = b.ma + "-" + k;
-        return goi("am/" + tenFile, { method: "PUT", headers: { "content-type": "audio/mpeg" }, body: b._tieng[k] }).then(function () {
-          var g = k.slice(0, k.lastIndexOf("-")), p = k.slice(k.lastIndexOf("-") + 1);
-          b.am[g][p].file = "api/am/" + tenFile;
-          xong++; bao($("#q-bao"), "Đang lưu tiếng đọc " + xong + "/" + ten.length + "...", true);
-        });
-      });
-    });
-    return v;
-  });
+  var viec = dau.then(function () { return luuTieng(b, function (x, n) { bao($("#q-bao"), "Đang lưu tiếng đọc " + x + "/" + n + "...", true); }); });
   viec.then(function () {
     var luuBai = { ma: b.ma, ngay: b.ngay, tieude: b.tieude, ghichu: b.ghichu, nguon: b.nguon, cau: b.cau.map(gonLuu), tu: b.tu.map(gonLuu), am: b.am };
     if (b.nguon_ds) luuBai.nguon_ds = b.nguon_ds;
@@ -950,6 +949,7 @@ function manSua(ma) {
     '<label class="cong-tac"><span class="chu"><b>Ẩn với học viên</b><small>Học viên không thấy buổi này. Bật lại lúc nào cũng được.</small></span><input type="checkbox" id="q-an"><span class="nut-gat" aria-hidden="true"></span></label>' +
     '<div id="q-o-nguon"><label>File gốc</label><div class="file-goc" id="q-nguon">' + esc(rutGon(nguon) || "Đang xem...") + "</div>" +
     '<button class="nut-luu vien" id="q-nap-lai">Nạp lại từ file gốc</button><div class="goi-y">Dùng khi anh vừa sửa chữ trong file Word hay Google Doc.</div></div>' +
+    (t.goc ? "" : '<button class="nut-luu vien" id="q-thu-lai">🎙️ Thu lại giọng đọc</button><div class="goi-y">' + (x.gd ? "Buổi này đã dùng giọng mới." : "Buổi này còn giọng cũ. Thu lại để nghe tự nhiên hơn.") + " Chữ và bài ghi âm của học viên giữ nguyên.</div>") +
     '<button class="nut-luu" id="q-luu-sua">Lưu thay đổi</button><div class="pp-bao" id="q-bao"></div>' +
     '<button class="nut-xoa" id="q-xoa">Xoá buổi này</button>');
   $("#q-ngay").value = x.ngay || ""; $("#q-td").value = x.tieude || ""; $("#q-gc").value = x.ghichu || ""; $("#q-an").checked = !!x.an;
@@ -1013,6 +1013,72 @@ function manSua(ma) {
     });
   };
   $("#q-xoa").onclick = function () { manXoa(ma); };
+  if ($("#q-thu-lai")) $("#q-thu-lai").onclick = function () { manThuLai([ma]); };
+}
+
+/* ---------- thu lại giọng đọc cho bài đã lưu: giữ nguyên mã buổi, chữ và bài ghi âm của học viên, chỉ thay tiếng ---------- */
+function layBai(ma) { return goi("bai/" + encodeURIComponent(ma)).then(function (r) { return r.json(); }); }
+function laGiongMoi(b) { return GIONG.every(function (g) { var a = b.am && b.am[g.ma]; return a && (!b.cau.length || a.cau && a.cau.cham) && (!(b.tu || []).length || a.tu && a.tu.cham); }); }
+function thuLai1(ma, motBuoi, tienDo) {
+  return layBai(ma).then(function (b) {
+    var gui = function (m) { return goi("bai", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(m) }).then(function () { APP.thayGiong(m); }); };
+    // thu cả loạt: buổi đã có đủ giọng mới (lần trước bị ngắt giữa chừng) thì không thu lại nữa
+    if (!motBuoi && laGiongMoi(b)) return gui(b);
+    var v = { ma: ma, cau: b.cau, tu: b.tu || [], muc: b.muc };
+    return thuGiong(v, function (ghi, p) { tienDo("thu " + Math.round(p * 100) + "%: " + ghi, p * 0.9); })
+      .then(function () { return luuTieng(v, function (x, n) { tienDo("lưu tiếng " + x + "/" + n, 0.9 + 0.1 * x / n); }); })
+      .then(function () { return layBai(ma); }).then(function (m) {
+        // trong lúc thu có người sửa chữ của buổi này thì tiếng không còn khớp, không ghi đè
+        if (JSON.stringify([m.cau, m.tu]) !== JSON.stringify([b.cau, b.tu])) throw new Error("Chữ của buổi này vừa đổi trong lúc thu. Anh bấm thu lại lần nữa.");
+        m.am = v.am; return gui(m);
+      });
+  });
+}
+function manThuLai(ds, nhan) {
+  var mot = ds.length === 1, dung = false, khoaMan = null;
+  if (!ds.length) { dong(); return; }
+  man("Thu lại giọng đọc",
+    '<div class="thanh"><i id="q-thanh"></i></div><div class="goi-y" id="q-huong">Máy thu ' + (mot ? "buổi này" : ds.length + " buổi, lần lượt từng buổi") + ' bằng giọng mới, mỗi buổi khoảng vài phút. Chữ và bài ghi âm của học viên giữ nguyên.' + (mot ? "" : " Buổi nào xong là lưu ngay, dừng giữa chừng thì lần sau làm tiếp.") + "</div>" +
+    '<div class="hai"><button class="nut-luu phu2" id="q-thoi">Để sau</button><button class="nut-luu" id="q-bat">Bắt đầu thu</button></div><div class="pp-bao" id="q-bao"></div>' +
+    '<ul class="buoc">' + ds.map(function (ma, i) { var t = APP.layBuoi(ma), x = t ? t.x : {}; return '<li class="doi" id="q-b-tl' + i + '"><span class="dot">' + (i + 1) + "</span><div>Buổi " + esc(APP.ngayVN(x.ngay)) + (x.tieude ? " · " + esc(rutGon(x.tieude)) : "") + "<small></small></div></li>"; }).join("") + "</ul>");
+  if (nhan) bao($("#q-bao"), nhan);
+  $("#q-thoi").onclick = dong;
+  $("#q-bat").onclick = function () {
+    var dau = Date.now(), so = 0;
+    dangNap = true; $("#q-bat").hidden = true; $("#q-bao").style.display = "none";
+    var x = CS.querySelector(".dau .x"); if (x) x.remove();
+    $("#q-huong").innerHTML = "Anh để nguyên màn hình này, đừng đóng và đừng chuyển sang app khác.";
+    var nut = $("#q-thoi"); nut.hidden = mot; nut.textContent = "Dừng sau buổi này";
+    nut.onclick = function () { dung = true; nut.disabled = true; nut.textContent = "Sẽ dừng khi xong buổi này"; };
+    // giữ màn hình sáng, máy tắt màn thì việc thu bị ngắt
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (k) { khoaMan = k; if (!dangNap) k.release(); }, function () {});
+    var ket = function () { dangNap = false; if (khoaMan) khoaMan.release().catch(function () {}); };
+    ds.reduce(function (viec, ma, i) {
+      return viec.then(function () {
+        if (dung) return;
+        buoc("tl" + i, "dang", "đang mở bài...");
+        var li = document.getElementById("q-b-tl" + i); if (li && li.scrollIntoView) li.scrollIntoView({ block: "nearest" });
+        return thuLai1(ma, mot, function (ghi, p) { buoc("tl" + i, "dang", ghi); thanh((i + p) / ds.length); }).then(function () {
+          so++; buoc("tl" + i, "xong", "đã lưu giọng mới"); thanh((i + 1) / ds.length);
+          if (!mot && !dung && i + 1 < ds.length) $("#q-huong").innerHTML = "Anh để nguyên màn hình này, đừng đóng và đừng chuyển sang app khác. Còn khoảng " + Math.max(1, Math.round((Date.now() - dau) / so * (ds.length - i - 1) / 60000)) + " phút.";
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      ket();
+      var con = ds.length - so;
+      $("#q-huong").innerHTML = con ? "Đã thu xong " + so + " buổi, còn " + con + " buổi. Lúc nào rảnh anh bấm nút thu lại để làm tiếp." : "Xong rồi. Học viên mở lại trang là nghe giọng mới.";
+      nut.hidden = false; nut.disabled = false; nut.textContent = "Đóng"; nut.onclick = dong;
+    }).catch(function (e) {
+      ket();
+      var con = ds.slice(so);
+      if (e.st === 401) { sauVao = function () { manThuLai(con); }; return manMatKhau(true, "Thu lại giọng đọc"); }
+      manThuLai(con, (so ? "Đã xong " + so + " buổi. " : "") + "Chưa thu được: " + esc(e.message) + " Bài cũ vẫn nghe bình thường. Anh bấm Bắt đầu thu để làm tiếp.");
+    });
+  };
+}
+function thuLai() {
+  if (dangNap) { P.classList.add("hien"); return; }
+  kiemRoiMo(function () { manThuLai(APP.giongCu().map(function (x) { return x.ma; })); }, "Thu lại giọng đọc");
 }
 function manXoa(ma) {
   var t = APP.layBuoi(ma); if (!t) { dong(); return; }
@@ -1134,5 +1200,5 @@ function sua(ma) {
 }
 P.addEventListener("click", function (e) { if (e.target === P) dong(); });
 function khoa() { veTam = ""; datVe(""); P.classList.remove("hien"); }
-window.TAPDOC_QL = { mo: mo, sua: sua, the: the, dong: dong, khoa: khoa, ve: ve, dangNap: function () { return dangNap; } };
+window.TAPDOC_QL = { mo: mo, sua: sua, the: the, thuLai: thuLai, dong: dong, khoa: khoa, ve: ve, dangNap: function () { return dangNap; } };
 })();

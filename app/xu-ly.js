@@ -991,7 +991,32 @@ function suaThe(bai, m, phanMoi, td) {
   return { duyet: duyet, doi: doi, doiTu: doiTu };
 }
 
-var API = { TuDien: TuDien, docDocx: docDocx, docChu: docChu, tachBai: tachBai, dienAm: dienAm, xuLy: xuLy,
+/* ---------- kịch bản đọc: gửi dịch vụ giọng đọc Azure dạng SSML (nap-buoi.py cũng dùng hàm này qua kich-ban.mjs) ----------
+   Đọc chậm thật 15% thay cho kéo giãn bản thu. Giọng đời mới tự nghỉ theo dấu câu; chêm 0,1 giây sau mỗi câu để mốc từng chữ khỏi lệch
+   (không chêm thì giọng Bắc Kinh có lúc báo mốc sớm gần 1 giây). Giọng nam Đài Loan đời cũ nghỉ quá dài nên phải rút lại.
+   ds: các câu hay từ; loai "cau" hoặc "tu"; dai[k] = true: sau dòng k nghỉ dài (hết tiêu đề, hết thẻ).
+   cham = true: bản thu riêng cho nút Chậm, đọc chậm hơn và câu nào cũng nghỉ dài. Không ép quá 30%: đo thử thì chậm hơn nữa là tiếng bắt đầu méo như kéo giãn.
+   Trả các khúc { ds: số thứ tự dòng, noi: chữ gốc để gán mốc, ssml }. */
+var NHIP = 0.85, NHIP_CHAM = 0.7, KHUC_DOC = 600;
+function kichBan(ds, giong, loai, dai, cham) {
+  var moi = /:/.test(giong), khuc = [], cu = null, dem = 0;
+  ds.forEach(function (s, k) {
+    if (!cu || (dem + s.length > KHUC_DOC && cu.ds.length)) { cu = { ds: [], noi: "", than: "" }; khuc.push(cu); dem = 0; }
+    // bính âm ghi trong ngoặc là để nhìn, không đọc thành tiếng; "a / b" đọc thành hai vế
+    var t = s.replace(/[(（][^()（）\u3400-\u9fff]*[)）]/g, function (n) { return /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/i.test(n) ? "" : n; }).replace(/[／/]/g, "、").trim();
+    if (!/[。？！；，、：…?!.,;:]["”’」』）)]*$/.test(t)) t += "。";
+    cu.than += t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + (loai === "tu" || cham ? (moi ? "<break/>" : "") : dai && dai[k] ? "<break/>" : moi ? '<break time="100ms"/>' : "");
+    cu.noi += (cu.ds.length ? "\n" : "") + s; cu.ds.push(k); dem += s.length + 1;
+  });
+  return khuc.map(function (c) {
+    return { ds: c.ds, noi: c.noi, ssml: '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="' + giong.slice(0, 5) + '"><voice name="' + giong + '">' +
+      (moi ? "" : '<mstts:silence type="Sentenceboundary-exact" value="' + (loai === "tu" ? (cham ? 1000 : 700) : cham ? 600 : 250) + 'ms"/>') + '<prosody rate="-' + Math.round((1 - (cham ? NHIP_CHAM : NHIP)) * 100) + '%">' + c.than + "</prosody></voice></speak>" };
+  });
+}
+// chỗ nghỉ dài trong bài có thẻ: câu cuối của mỗi thẻ, mỗi tiêu đề
+function nghiDai(b) { return b.muc ? b.cau.map(function (c, k) { return k + 1 < b.cau.length && b.cau[k + 1].m !== c.m; }) : null; }
+
+var API = { kichBan: kichBan, nghiDai: nghiDai, NHIP: NHIP, TuDien: TuDien, docDocx: docDocx, docChu: docChu, tachBai: tachBai, dienAm: dienAm, xuLy: xuLy,
             boDau: boDau, tachZy: tachZy, zyRaPy: zyRaPy, pyRaZy: pyRaZy, datDau: datDau, layBinhAm: layBinhAm, tachAmTiet: tachAmTiet,
             demHan: demHan, hanCua: hanCua, chiaKhuc: chiaKhuc, soHan: soHan, khopThe: khopThe, napGianPhon: napGianPhon, chonChu: chonChu, chonAm: chonAm, gopBai: gopBai, loaiFile: loaiFile, docPdf: docPdf, bangPdf: bangPdf, xepAi: xepAi, suaThe: suaThe };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else goc.TAPDOC_XL = API;
