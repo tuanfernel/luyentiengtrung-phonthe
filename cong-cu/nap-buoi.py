@@ -180,10 +180,10 @@ def thu_giong(ma, cau, tu, muc=None):
         for p, ds in (("cau", [c["zh"] for c in cau]), ("tu", [w["zh"] for w in tu])):
             if ds:
                 ten = f"{ma}-{g.replace(':', '-')}-{p}.mp3"
-                doan, nhip = doc_phan(ds, g, p, {"cau": cau, "muc": muc}, os.path.join(APP, "audio", ten))
+                doan, nhip = doc_phan(ds, g, p, {"cau": cau, "muc": muc, "tu": tu}, os.path.join(APP, "audio", ten))
                 ten2 = ten.replace(".mp3", "-cham.mp3")  # bản riêng cho nút Chậm
-                doan2, _ = doc_phan(ds, g, p, {"cau": cau, "muc": muc}, os.path.join(APP, "audio", ten2), True)
-                ra[p] = {"file": "audio/" + ten, "nhip": nhip, "doan": doan, "cham": {"file": "audio/" + ten2, "doan": doan2}}
+                doan2, _ = doc_phan(ds, g, p, {"cau": cau, "muc": muc, "tu": tu}, os.path.join(APP, "audio", ten2), True)
+                ra[p] = {"file": "audio/" + ten, "nhip": nhip, "cum": 1, "doan": doan, "cham": {"file": "audio/" + ten2, "doan": doan2}}
         return ra
     ma_giong = [g for g, *_ in GIONG]
     with ThreadPoolExecutor(len(ma_giong)) as ex:
@@ -237,8 +237,17 @@ def tinh_moc(text, moc):
     """Gán thời điểm bắt đầu cho từng ký tự của text theo mốc từng từ."""
     t = [None] * len(text)
     cur = truoc = 0
-    for a, b, w in moc:
+    for x, (a, b, w) in enumerate(moc):
+        sau = moc[x + 1][2] if x + 1 < len(moc) else ""
+        # giọng đời cũ báo từ đứng trước chỗ nghỉ thành cả phần chữ còn lại: cắt ở đầu từ kế tiếp (giống tinhMoc trong app/xu-ly.js)
+        if w and sau and (len(w) > 4 or not all(HAN(c) for c in w)):
+            c = len(w) - len(sau) if len(w) > len(sau) and w.endswith(sau) else w.find(sau, 1)
+            if c > 0:
+                w = re.sub(r"[^\u3400-\u9fff]+$", "", w[:c]) or w[:c]
         i = text.find(w, cur)
+        if i < 0:  # dấu chấm do máy thêm, chữ gốc không có
+            w = re.sub(r"[^\u3400-\u9fff]+$", "", w)
+            i = text.find(w, cur) if w else -1
         if i < 0:
             continue
         n = len(w)
