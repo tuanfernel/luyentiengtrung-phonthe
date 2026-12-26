@@ -518,7 +518,7 @@ function veDau(){
   if($("#ds-giong"))$("#ds-giong").onclick=function(){$("#ds-buoi").classList.remove("hien");moQL(function(){TAPDOC_QL.thuLai()})};
 }
 // các buổi trên máy chủ còn thu bằng giọng cũ, buổi mới nhất đứng trước (bài mẫu có sẵn đã thu lại cùng app)
-function giongCu(){return DS.filter(function(x){return !x.gd&&!DS_GOC.some(function(d){return d.ma===x.ma})}).reverse()}
+function giongCu(){return DS.filter(function(x){return !(x.gd>=3)&&!DS_GOC.some(function(d){return d.ma===x.ma})}).reverse()}
 // bài nạp qua nút + nằm trên máy chủ: chỉ tải khi chọn tới
 function chonBuoi(ma,nho){
   dung();idx=0;tam=null;
@@ -725,10 +725,10 @@ window.TAPDOC_APP={
   buoi:function(){return buoi}, dungDoc:function(){if(dangPhat)dung()}, ve:veQL, laQL:laQL, moThe:function(){moQL(function(){TAPDOC_QL.the()})},
   // quan-ly.js báo: bat=true là vào quản lý chỉ cho lần mở trang này; không truyền là đọc lại vé trên máy
   veQuanLy:function(bat){veTamQL=(window.TAPDOC_QL&&TAPDOC_QL.ve)?TAPDOC_QL.ve():"";veQuanLy(bat);taiDS()},
-  them:function(b){DATA[b.ma]=b;hopDS([{ma:b.ma,ngay:b.ngay,tieude:b.tieude,ghichu:b.ghichu,an:!!b.an,gd:2}]);chonBuoi(b.ma,true)},
+  them:function(b){DATA[b.ma]=b;hopDS([{ma:b.ma,ngay:b.ngay,tieude:b.tieude,ghichu:b.ghichu,an:!!b.an,gd:3}]);chonBuoi(b.ma,true)},
   giongCu:giongCu,
   // vừa thu lại giọng một buổi: thay bài đang giữ, đang mở buổi đó thì vẽ lại
-  thayGiong:function(b){if(buoi===b.ma)dung();tam=null;DATA[b.ma]=b;hopDS([{ma:b.ma,gd:2}]);veDau();if(buoi===b.ma&&!dangTai)veHet()},
+  thayGiong:function(b){if(buoi===b.ma)dung();tam=null;DATA[b.ma]=b;hopDS([{ma:b.ma,gd:3}]);veDau();if(buoi===b.ma&&!dangTai)veHet()},
   // cho màn sửa buổi: thông tin trong danh sách, có phải bài mẫu có sẵn không, bài đã tải (nếu có)
   layBuoi:function(ma){var x=DS.filter(function(d){return d.ma===ma})[0];return x?{x:x,goc:DS_GOC.some(function(d){return d.ma===ma}),bai:DATA[ma]||null}:null},
   capNhat:function(t){

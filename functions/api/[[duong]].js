@@ -127,7 +127,8 @@ async function taiFile(url) {
   return { buf, loai };
 }
 
-// bài đã thu bằng giọng đời mới (mọi phần đều có nhip và bản đọc chậm riêng): ghi dấu gd: 2 vào danh sách để app biết bài nào còn giọng cũ
+// bài đã thu bằng giọng đời mới (mọi phần đều có nhip và bản đọc chậm riêng): ghi dấu gd vào danh sách để app biết bài nào cần thu lại.
+// gd: 3 là bản có thêm chỗ nghỉ theo cụm từ (bài đọc có cum); gd: 2 là giọng mới nhưng câu dài còn đọc liền
 function giongMoi(b) { const g = Object.values(b.am || {}); return g.length > 0 && g.every(a => Object.values(a).every(p => p && p.nhip && p.cham)); }
 
 /* ---------- tiếng đọc: phát được cả khi học viên tua (Safari cần trả từng khúc) ---------- */
@@ -542,7 +543,7 @@ export async function onRequest({ request: req, env, params }) {
       if (!b || !TEN.test(b.ma || "") || !/^\d{4}-\d{2}-\d{2}$/.test(b.ngay || "") || !Array.isArray(b.cau)) return loi("Dữ liệu buổi học chưa đủ.");
       await env.KHO.put("bai:" + b.ma, JSON.stringify(b));
       const ds = (await docDs(env)).filter(x => x.ma !== b.ma);
-      ds.push({ ma: b.ma, ngay: b.ngay, tieude: b.tieude || "", ghichu: b.ghichu || "", an: !!b.an, ...(giongMoi(b) ? { gd: 2 } : {}) });
+      ds.push({ ma: b.ma, ngay: b.ngay, tieude: b.tieude || "", ghichu: b.ghichu || "", an: !!b.an, ...(giongMoi(b) ? { gd: Object.values(b.am).every(a => !a.cau || a.cau.cum) ? 3 : 2 } : {}) });
       ds.sort((x, y) => x.ngay < y.ngay ? -1 : x.ngay > y.ngay ? 1 : 0);
       await env.KHO.put("ds", JSON.stringify(ds));
       return json({ ok: true, ma: b.ma });

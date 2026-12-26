@@ -387,26 +387,14 @@ function doc1Lai(ssml, lan) {
     return cho(ban ? 20000 : 3000).then(function () { return doc1Lai(ssml, lan + 1); });
   });
 }
-// gán thời điểm bắt đầu cho từng ký tự của text theo mốc từng từ (giống tinh_moc của nap-buoi.py)
-function tinhMoc(text, moc) {
-  var t = new Array(text.length).fill(null), cur = 0, truoc = 0;
-  moc.forEach(function (m) {
-    var i = text.indexOf(m[2], cur); if (i < 0 || !m[2]) return;
-    var n = m[2].length;
-    // dịch vụ đôi khi báo một từ sớm hơn từ đứng trước: không cho mốc lùi lại
-    for (var k = 0; k < n; k++) t[i + k] = truoc = Math.max(truoc, Math.round((m[0] + (m[1] - m[0]) * k / n) * 1000) / 1000);
-    cur = i + n;
-  });
-  return t;
-}
 // đọc một phần (bài đọc hoặc từ vựng): thu từng khúc theo kịch bản đọc, nối tiếng lại, cộng dồn thời gian
-function docPhan(ds, giong, loai, dai, cham) {
+function docPhan(ds, giong, loai, dai, cham, them) {
   var manh = [], bu = 0, doan = new Array(ds.length), viec = Promise.resolve();
-  X.kichBan(ds, giong, loai, dai, cham).forEach(function (g) {
+  X.kichBan(ds, giong, loai, dai, cham, them).forEach(function (g) {
     viec = viec.then(function () {
       return doc1Lai(g.ssml).then(function (r) {
         if (!r.moc.length) throw new Error("Dịch vụ giọng đọc không trả mốc thời gian từng chữ.");
-        var t = tinhMoc(g.noi, r.moc), start = 0;
+        var t = X.tinhMoc(g.noi, r.moc), start = 0;
         g.ds.forEach(function (k) {
           var s = ds[k], tt = [];
           for (var i = 0; i < s.length;) { var v = t[start + i]; tt.push(v == null ? null : Math.round((v + bu) * 1000) / 1000); i += s.codePointAt(i) > 0xffff ? 2 : 1; }
@@ -488,6 +476,7 @@ function thuGiong(b, tienDo, chi) {
   var am = {}, tieng = {};
   return Promise.all([window.SpeechSDK ? null : napScript(SDK), veGiong(), napXuLy()]).then(function () {
     var phan = [["cau", b.cau.map(function (c) { return c.zh; }), X.nghiDai(b)], ["tu", b.tu.map(function (w) { return w.zh; })]].filter(function (p) { return p[1].length && (!chi || p[0] === chi); });
+    var tuBai = b.tu.map(function (w) { return w.zh; });  // từ vựng của bài: không ngắt giữa các từ này
     var tong = GIONG.length * phan.length * 2, xong = 0, ghi = {}, thoi = false;
     var bao = function () { tienDo(GIONG.map(function (x) { return ghi[x.ma]; }).join(" · "), tong ? xong / tong : 1); };
     GIONG.forEach(function (g) { ghi[g.ma] = g.vung + " " + (/\(nam\)/.test(g.ten) ? "nam" : "nữ") + " ..."; am[g.ma] = {}; });
@@ -496,10 +485,10 @@ function thuGiong(b, tienDo, chi) {
       return phan.reduce(function (viec, p) {
         return viec.then(function () {
           if (thoi) return;
-          return docPhan(p[1], g.ma, p[0], p[2]).then(function (r) {
-            am[g.ma][p[0]] = { nhip: X.NHIP, doan: r.doan }; tieng[g.ma + "-" + p[0]] = r.tieng;
+          return docPhan(p[1], g.ma, p[0], p[2], false, tuBai).then(function (r) {
+            am[g.ma][p[0]] = { nhip: X.NHIP, cum: 1, doan: r.doan }; tieng[g.ma + "-" + p[0]] = r.tieng;
             xong++; bao();
-            return thoi ? null : docPhan(p[1], g.ma, p[0], p[2], true);
+            return thoi ? null : docPhan(p[1], g.ma, p[0], p[2], true, tuBai);
           }).then(function (r) {
             if (!r) return;
             am[g.ma][p[0]].cham = { doan: r.doan }; tieng[g.ma + "-" + p[0] + "-cham"] = r.tieng;
@@ -949,7 +938,7 @@ function manSua(ma) {
     '<label class="cong-tac"><span class="chu"><b>Ẩn với học viên</b><small>Học viên không thấy buổi này. Bật lại lúc nào cũng được.</small></span><input type="checkbox" id="q-an"><span class="nut-gat" aria-hidden="true"></span></label>' +
     '<div id="q-o-nguon"><label>File gốc</label><div class="file-goc" id="q-nguon">' + esc(rutGon(nguon) || "Đang xem...") + "</div>" +
     '<button class="nut-luu vien" id="q-nap-lai">Nạp lại từ file gốc</button><div class="goi-y">Dùng khi anh vừa sửa chữ trong file Word hay Google Doc.</div></div>' +
-    (t.goc ? "" : '<button class="nut-luu vien" id="q-thu-lai">🎙️ Thu lại giọng đọc</button><div class="goi-y">' + (x.gd ? "Buổi này đã dùng giọng mới." : "Buổi này còn giọng cũ. Thu lại để nghe tự nhiên hơn.") + " Chữ và bài ghi âm của học viên giữ nguyên.</div>") +
+    (t.goc ? "" : '<button class="nut-luu vien" id="q-thu-lai">🎙️ Thu lại giọng đọc</button><div class="goi-y">' + (x.gd >= 3 ? "Buổi này đã có giọng mới và chỗ nghỉ giữa cụm từ." : "Buổi này thu từ trước, câu dài còn đọc liền mạch. Thu lại để có giọng mới và chỗ nghỉ giữa cụm từ.") + " Chữ và bài ghi âm của học viên giữ nguyên.</div>") +
     '<button class="nut-luu" id="q-luu-sua">Lưu thay đổi</button><div class="pp-bao" id="q-bao"></div>' +
     '<button class="nut-xoa" id="q-xoa">Xoá buổi này</button>');
   $("#q-ngay").value = x.ngay || ""; $("#q-td").value = x.tieude || ""; $("#q-gc").value = x.ghichu || ""; $("#q-an").checked = !!x.an;
@@ -1018,7 +1007,7 @@ function manSua(ma) {
 
 /* ---------- thu lại giọng đọc cho bài đã lưu: giữ nguyên mã buổi, chữ và bài ghi âm của học viên, chỉ thay tiếng ---------- */
 function layBai(ma) { return goi("bai/" + encodeURIComponent(ma)).then(function (r) { return r.json(); }); }
-function laGiongMoi(b) { return GIONG.every(function (g) { var a = b.am && b.am[g.ma]; return a && (!b.cau.length || a.cau && a.cau.cham) && (!(b.tu || []).length || a.tu && a.tu.cham); }); }
+function laGiongMoi(b) { return GIONG.every(function (g) { var a = b.am && b.am[g.ma]; return a && (!b.cau.length || a.cau && a.cau.cham && a.cau.cum) && (!(b.tu || []).length || a.tu && a.tu.cham); }); }
 function thuLai1(ma, motBuoi, tienDo) {
   return layBai(ma).then(function (b) {
     var gui = function (m) { return goi("bai", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(m) }).then(function () { APP.thayGiong(m); }); };

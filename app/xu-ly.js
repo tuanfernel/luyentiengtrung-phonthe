@@ -991,35 +991,146 @@ function suaThe(bai, m, phanMoi, td) {
   return { duyet: duyet, doi: doi, doiTu: doiTu };
 }
 
+/* ---------- chia câu thành cụm từ để giọng đọc có chỗ nghỉ (anh Tuấn chốt 26/12/2026: cả Chậm và Vừa, nghỉ linh hoạt 0,5 tới 1 giây) ----------
+   Trình duyệt tách từ (Intl.Segmenter), các bảng dưới cho biết từ nào hay dính với từ sau hay từ trước, rồi chọn cách chia ít gượng nhất,
+   mỗi cụm khoảng 2 tới 6 chữ. Chỉ thêm chỗ nghỉ, không đổi chữ nào. */
+function tapTu(s) { var o = Object.create(null); s.split(" ").forEach(function (x) { o[x] = 1; }); return o; }
+// không nghỉ ngay trước các từ này
+var DINH_TRUOC = tapTu("了 著 過 的 地 得 們 嗎 呢 吧 啊 呀 後 時 前 裡 裏 上 下 中 內 外 之 之後 之前 以後 以前 起來 出來 下來 下去 過去 過來 出 到 完 好 掉 住 來 去 個 些 點 次 天 年 人 等 多 一下 一些 自己 不了 不到 等等 時候 的時候 歲 套 塊 位 件 本 張 句 種 隻 條 遍 號 月 日 分 元");
+// không nghỉ ngay sau các từ này
+var DINH_SAU = tapTu("在 從 對 給 跟 和 與 及 或 把 被 讓 使 令 叫 向 往 以 為 為了 由 當 將 很 太 不太 最 更 真 好 挺 非常 十分 特別 越 不 沒 沒有 別 也 都 就 才 還 又 再 只 只是 只有 一 兩 三 四 五 六 七 八 九 十 幾 每 第 這 那 某 各 個 這個 那個 這些 那些 一個 所 可 能 會 要 想 該 應該 可以 必須 剛 剛剛 已 已經 正在 一直 常 比 如 有 用 去 來 得 地 之 而 且 並 但 卻 則 若 因 小 大 老 新 舊 她在 他在 我在 也能 越來越");
+// nghỉ trước, nghỉ sau các từ này nghe tự nhiên
+var TOT_TRUOC = tapTu("在 從 對 給 跟 和 與 及 或 把 被 讓 使 向 以 為了 但 但是 而 而且 並 並且 因為 所以 如果 雖然 就 都 也 才 卻 還 又 再 能 會 要 可以 應該 必須 已經 已 正在 一直 是 就是 不是 只是 只有 其實 真的 非常 很 太 剛 剛剛 也能 她在 他在 我在 越來越 一起 心中 昨天 今天 明天 現在 目前 每天 想要 不能 不要 沒有 有 說 是否 然後 當 一句 很多 許多");
+var TOT_SAU = tapTu("昨天 今天 明天 現在 目前 每天 以前 以後 後來 後 時 時候 上 中 裡 其實 所以 因為 但是 如果 雖然 然後 大家 我們 你們 他們 她們 了");
+var DAU_VE = tapTu("昨天 今天 明天 現在 目前 每天 今年 去年 明年 早上 晚上 下午 但是 所以 因為 如果 雖然 而是");  // hay mở đầu một vế mới, đừng để kẹt giữa cụm
+var LIEN = "講真相 法輪功 法輪大法 慈悲救度 以惡報惡 以牙還牙 發正念 學大法 真善忍 向內找 善惡是非 執著心 修煉人 師父 同修 救度 反思 大法弟子 第一反應 說實話 看得見 看不見 聽得懂 聽不懂 想不出來 認識不到 來不及 喝酒 喝咖啡 打電話 我們家 你們家 他們家 她們家".split(" ");
+var GIA_DAI = [0, 5, 1.2, .4, 0, .1, .7, 3, 6, 10, 15];  // cụm dài bằng này chữ thì gượng tới đâu
+function tachTu(may, s, them) {
+  var bien = Object.create(null), i = 0, t = Array.from(may.segment(s), function (x) { return x.segment; });
+  t.forEach(function (x) { i += x.length; bien[i] = 1; });
+  // chữ hư dính trong từ máy tách (我的, 她在): tách ra để xét
+  i = 0;
+  t.forEach(function (x) {
+    if (x.length === 2 && "的在是讓有能會要就都也".indexOf(x[1]) >= 0 && /[我你他她它也誰都]/.test(x[0])) bien[i + 1] = 1;
+    if (x.length >= 2 && /^[讓不][人讓]/.test(x)) bien[i + 1] = 1;
+    i += x.length;
+  });
+  LIEN.concat(them || []).forEach(function (w) {
+    for (var k = w.length > 1 ? s.indexOf(w) : -1; k >= 0; k = s.indexOf(w, k + 1)) {
+      for (var j = k + 1; j < k + w.length; j++) delete bien[j];
+      bien[k] = bien[k + w.length] = 1;
+    }
+  });
+  var p = 0;
+  return Object.keys(bien).map(Number).filter(function (x) { return x > 0; }).sort(function (a, b) { return a - b; }).map(function (x) { var r = s.slice(p, x); p = x; return r; });
+}
+// nghỉ giữa từ a và từ b (sau b là c) gượng tới đâu, càng thấp càng nên nghỉ
+function giaNghi(a, b, c) {
+  if (DINH_TRUOC[b]) return 50;
+  if (/^[我你他她它您這那]?們?是$/.test(a)) return 1.2;
+  if (a === "說") return 1;
+  if (DINH_SAU[a]) return 50;
+  if (a === "的") return 1.6;
+  var g = 1.5, tt = TOT_TRUOC[b], ts = TOT_SAU[a];
+  if (tt) g -= 1.1;
+  if (ts) g -= 1;
+  if (a.length === 1 && !tt && !ts) g += b.length === 1 ? 4 : 1.2;  // động từ một chữ đi liền tân ngữ
+  if (b.length === 1 && !tt && !/[我你他她它您]/.test(b)) g += .6;
+  if (/^[我你他她它您]們?$/.test(b)) g -= .2;
+  if (c === "的" && a.length > 1 && b.length > 1 && !tt && !ts) g += 1.8;  // 燕窩加工廠的: cả cụm đứng trước 的 đi liền
+  return Math.max(0, g);
+}
+// trả [{ i: nghỉ trước ký tự thứ i, ms: nên lặng bao lâu }]. Chỗ ngắt ý rõ và cụm vừa đọc dài thì nghỉ lâu hơn
+function chiaCum(s, them) {
+  if (typeof Intl === "undefined" || !Intl.Segmenter) return [];
+  var may = new Intl.Segmenter("zh-Hant", { granularity: "word" }), ra = [], re = /[\u3400-\u9fff]{6,}/g, v;
+  while ((v = re.exec(s))) {
+    var t = tachTu(may, v[0], them), n = t.length, gia = [0], tu = [-1], i, j;
+    for (j = 1; j <= n; j++) {
+      gia[j] = Infinity;
+      for (var dai = 0, ket = 0, k = j - 1; k >= 0; k--) {
+        dai += t[k].length;
+        var g = gia[k] + (dai < GIA_DAI.length ? GIA_DAI[dai] : dai * 2) + (ket ? 1.5 * ket : 0) + (k ? giaNghi(t[k - 1], t[k], t[k + 1]) : 0);
+        if (g < gia[j]) { gia[j] = g; tu[j] = k; }
+        if (DAU_VE[t[k]]) ket = 1;
+      }
+    }
+    var cho = []; for (j = tu[n]; j > 0; j = tu[j]) cho.unshift(j);
+    cho.forEach(function (c, x) {
+      var truoc = t.slice(x ? cho[x - 1] : 0, c).join("").length, vt = t.slice(0, c).join("").length;
+      var ms = 500 + 60 * Math.min(4, Math.max(0, truoc - 2)) + 90 * Math.max(0, 1.6 - giaNghi(t[c - 1], t[c], t[c + 1]));
+      ra.push({ i: v.index + vt, ms: Math.min(850, Math.round(ms / 50) * 50) });
+    });
+  }
+  return ra;
+}
+
 /* ---------- kịch bản đọc: gửi dịch vụ giọng đọc Azure dạng SSML (nap-buoi.py cũng dùng hàm này qua kich-ban.mjs) ----------
-   Đọc chậm thật 15% thay cho kéo giãn bản thu. Giọng đời mới tự nghỉ theo dấu câu; chêm 0,1 giây sau mỗi câu để mốc từng chữ khỏi lệch
-   (không chêm thì giọng Bắc Kinh có lúc báo mốc sớm gần 1 giây). Giọng nam Đài Loan đời cũ nghỉ quá dài nên phải rút lại.
+   Đọc chậm thật 15% thay cho kéo giãn bản thu. Chêm chỗ nghỉ giữa cụm từ, ở dấu câu và cuối dòng; chỗ chêm cuối dòng còn giữ mốc từng chữ khỏi lệch
+   (không chêm thì giọng Bắc Kinh có lúc báo mốc sớm gần 1 giây). Giọng nam Đài Loan đời cũ thì ấn định luôn khoảng lặng ở dấu chấm.
    ds: các câu hay từ; loai "cau" hoặc "tu"; dai[k] = true: sau dòng k nghỉ dài (hết tiêu đề, hết thẻ).
    cham = true: bản thu riêng cho nút Chậm, đọc chậm hơn và câu nào cũng nghỉ dài. Không ép quá 30%: đo thử thì chậm hơn nữa là tiếng bắt đầu méo như kéo giãn.
    Trả các khúc { ds: số thứ tự dòng, noi: chữ gốc để gán mốc, ssml }. */
 var NHIP = 0.85, NHIP_CHAM = 0.7, KHUC_DOC = 600;
-// chỗ nghỉ chêm vào sau mỗi dòng: [nghỉ ngắn, nghỉ dài, nghỉ của bản Chậm]. Vân Phàm vốn nghỉ ngắn hơn các giọng kia nên chêm nhiều hơn (đo ở bài mẫu 2).
-var NGHI = { "zh-CN-Yunfan": [400, 1000, 1100] };
+// chỗ nghỉ dài chêm vào sau một dòng: [hết tiêu đề, hết thẻ, hết một từ vựng; hết câu của bản Chậm]. Vân Phàm vốn nghỉ ngắn hơn nên chêm nhiều hơn (đo ở bài mẫu 2).
+var NGHI = { "zh-CN-Yunfan": [1000, 1100] };
 function ngat(ms) { return ms ? '<break time="' + ms + 'ms"/>' : "<break/>"; }
-function kichBan(ds, giong, loai, dai, cham) {
-  var moi = /:/.test(giong), ng = NGHI[giong.split(":")[0]] || [100, 0, 0], khuc = [], cu = null, dem = 0;
+// nghỉ giữa cụm từ: ngoài phần chêm, giọng nào cũng tự lặng thêm một khoản gần như cố định, nên chêm ít hơn số mong muốn.
+// Nhịp theo thứ tự: giữa cụm từ 0,5 tới 0,85 giây, dấu 、 0,65, dấu phẩy 0,95, hết câu 1,1 (bản Chậm hết câu khoảng 1,4), hết thẻ dài nhất
+var NGHI_DAU = { "、": 650, "。": 1100, "？": 1100, "！": 1100, "?": 1100, "!": 1100 }, NGHI_PHAY = 950, NGHI_CAU = 1100;
+// khoản tự lặng [bản Vừa, bản Chậm] tính bằng mili giây, đo thật 26/12/2026 với các mức chêm 50, 200, 400, 600
+var LANG_SAN = { "zh-TW-HsiaoChen": [530, 660], "zh-TW-YunJheNeural": [500, 600], "zh-CN-Xiaoyue": [600, 800], "zh-CN-Yunfan": [430, 520] };
+function kichBan(ds, giong, loai, dai, cham, them) {
+  var tuBai = (them || []).filter(function (w) { return /^[\u3400-\u9fff]{2,4}$/.test(w); }), san = (LANG_SAN[giong.split(":")[0]] || [500, 600])[cham ? 1 : 0];
+  var sach = function (x) { return x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+  var moi = /:/.test(giong), ng = NGHI[giong.split(":")[0]] || [0, 0], khuc = [], cu = null, dem = 0;
   ds.forEach(function (s, k) {
     if (!cu || (dem + s.length > KHUC_DOC && cu.ds.length)) { cu = { ds: [], noi: "", than: "" }; khuc.push(cu); dem = 0; }
     // bính âm ghi trong ngoặc là để nhìn, không đọc thành tiếng; "a / b" đọc thành hai vế
     var t = s.replace(/[(（][^()（）\u3400-\u9fff]*[)）]/g, function (n) { return /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/i.test(n) ? "" : n; }).replace(/[／/]/g, "、").trim();
     if (!/[。？！；，、：…?!.,;:]["”’」』）)]*$/.test(t)) t += "。";
-    cu.than += t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + (cham ? (moi ? ngat(ng[2]) : "") : loai === "tu" ? (moi ? ngat(ng[1]) : "") : dai && dai[k] ? ngat(ng[1]) : moi ? ngat(ng[0]) : "");
+    var p = 0;
+    if (loai === "cau") {
+      var cho = chiaCum(t, tuBai);
+      // dấu câu nằm giữa dòng: giọng đọc chỉ lặng 0 tới 0,5 giây, ngắn hơn chỗ nghỉ giữa cụm, nên cũng phải chêm. Giọng đời cũ đã có mức nghỉ riêng ở dấu chấm
+      t.replace(/([，,、；;：:。！？!?])["”’」』）)]*(?=\s*["“‘「『（(]*[\u3400-\u9fff])/g, function (n, d, i) {
+        if (moi || !/[。！？!?]/.test(d)) cho.push({ i: i + n.length, ms: NGHI_DAU[d] || NGHI_PHAY });
+      });
+      cho.sort(function (a, b) { return a.i - b.i; }).forEach(function (c) { cu.than += sach(t.slice(p, c.i)) + ngat(Math.max(20, c.ms - san)); p = c.i; });
+    }
+    var hetY = /[。！？!?…]["”’」』）)]*$/.test(t);
+    cu.than += sach(t.slice(p)) + (cham ? (moi || (loai === "cau" && !hetY) ? ngat(ng[1]) : "") : loai === "tu" ? (moi ? ngat(ng[0]) : "") : dai && dai[k] ? ngat(ng[0]) : moi || !hetY ? ngat(NGHI_CAU - san) : "");
     cu.noi += (cu.ds.length ? "\n" : "") + s; cu.ds.push(k); dem += s.length + 1;
   });
   return khuc.map(function (c) {
     return { ds: c.ds, noi: c.noi, ssml: '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="' + giong.slice(0, 5) + '"><voice name="' + giong + '">' +
-      (moi ? "" : '<mstts:silence type="Sentenceboundary-exact" value="' + (loai === "tu" ? (cham ? 1000 : 700) : cham ? 600 : 250) + 'ms"/>') + '<prosody rate="-' + Math.round((1 - (cham ? NHIP_CHAM : NHIP)) * 100) + '%">' + c.than + "</prosody></voice></speak>" };
+      (moi ? "" : '<mstts:silence type="Sentenceboundary-exact" value="' + (loai === "tu" ? (cham ? 1000 : 700) : 600) + 'ms"/>') + '<prosody rate="-' + Math.round((1 - (cham ? NHIP_CHAM : NHIP)) * 100) + '%">' + c.than + "</prosody></voice></speak>" };
   });
 }
 // chỗ nghỉ dài trong bài có thẻ: câu cuối của mỗi thẻ, mỗi tiêu đề
 function nghiDai(b) { return b.muc ? b.cau.map(function (c, k) { return k + 1 < b.cau.length && b.cau[k + 1].m !== c.m; }) : null; }
 
-var API = { kichBan: kichBan, nghiDai: nghiDai, NHIP: NHIP, TuDien: TuDien, docDocx: docDocx, docChu: docChu, tachBai: tachBai, dienAm: dienAm, xuLy: xuLy,
+// gán thời điểm bắt đầu cho từng ký tự của text theo mốc từng từ [đầu, cuối, từ] (giống tinh_moc của nap-buoi.py)
+function tinhMoc(text, moc) {
+  var t = new Array(text.length).fill(null), cur = 0, truoc = 0;
+  moc.forEach(function (m, x) {
+    var w = m[2], sau = moc[x + 1] ? moc[x + 1][2] : ""; if (!w) return;
+    // giọng đời cũ báo từ đứng trước chỗ nghỉ thành cả phần chữ còn lại: cắt ở đầu từ kế tiếp
+    if (sau && (w.length > 4 || /[^\u3400-\u9fff]/.test(w))) {
+      var c = w.length > sau.length && w.slice(-sau.length) === sau ? w.length - sau.length : w.indexOf(sau, 1);
+      if (c > 0) w = w.slice(0, c).replace(/[^\u3400-\u9fff]+$/, "") || w.slice(0, c);
+    }
+    var i = text.indexOf(w, cur);
+    if (i < 0) { w = w.replace(/[^\u3400-\u9fff]+$/, ""); i = w ? text.indexOf(w, cur) : -1; }  // dấu chấm do máy thêm, chữ gốc không có
+    var n = w.length; if (i < 0) return;
+    // dịch vụ đôi khi báo một từ sớm hơn từ đứng trước: không cho mốc lùi lại
+    for (var k = 0; k < n; k++) t[i + k] = truoc = Math.max(truoc, Math.round((m[0] + (m[1] - m[0]) * k / n) * 1000) / 1000);
+    cur = i + n;
+  });
+  return t;
+}
+
+var API = { tinhMoc: tinhMoc, kichBan: kichBan, chiaCum: chiaCum, nghiDai: nghiDai, NHIP: NHIP, TuDien: TuDien, docDocx: docDocx, docChu: docChu, tachBai: tachBai, dienAm: dienAm, xuLy: xuLy,
             boDau: boDau, tachZy: tachZy, zyRaPy: zyRaPy, pyRaZy: pyRaZy, datDau: datDau, layBinhAm: layBinhAm, tachAmTiet: tachAmTiet,
             demHan: demHan, hanCua: hanCua, chiaKhuc: chiaKhuc, soHan: soHan, khopThe: khopThe, napGianPhon: napGianPhon, chonChu: chonChu, chonAm: chonAm, gopBai: gopBai, loaiFile: loaiFile, docPdf: docPdf, bangPdf: bangPdf, xepAi: xepAi, suaThe: suaThe };
 if (typeof module !== "undefined" && module.exports) module.exports = API; else goc.TAPDOC_XL = API;
