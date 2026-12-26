@@ -127,6 +127,9 @@ async function taiFile(url) {
   return { buf, loai };
 }
 
+// bài đã thu bằng giọng đời mới (mọi phần đều có nhip và bản đọc chậm riêng): ghi dấu gd: 2 vào danh sách để app biết bài nào còn giọng cũ
+function giongMoi(b) { const g = Object.values(b.am || {}); return g.length > 0 && g.every(a => Object.values(a).every(p => p && p.nhip && p.cham)); }
+
 /* ---------- tiếng đọc: phát được cả khi học viên tua (Safari cần trả từng khúc) ---------- */
 async function guiAm(req, env, ten) {
   const buf = await env.KHO.get("am:" + ten, "arrayBuffer");
@@ -539,7 +542,7 @@ export async function onRequest({ request: req, env, params }) {
       if (!b || !TEN.test(b.ma || "") || !/^\d{4}-\d{2}-\d{2}$/.test(b.ngay || "") || !Array.isArray(b.cau)) return loi("Dữ liệu buổi học chưa đủ.");
       await env.KHO.put("bai:" + b.ma, JSON.stringify(b));
       const ds = (await docDs(env)).filter(x => x.ma !== b.ma);
-      ds.push({ ma: b.ma, ngay: b.ngay, tieude: b.tieude || "", ghichu: b.ghichu || "", an: !!b.an });
+      ds.push({ ma: b.ma, ngay: b.ngay, tieude: b.tieude || "", ghichu: b.ghichu || "", an: !!b.an, ...(giongMoi(b) ? { gd: 2 } : {}) });
       ds.sort((x, y) => x.ngay < y.ngay ? -1 : x.ngay > y.ngay ? 1 : 0);
       await env.KHO.put("ds", JSON.stringify(ds));
       return json({ ok: true, ma: b.ma });
@@ -554,7 +557,7 @@ export async function onRequest({ request: req, env, params }) {
       const ds = await docDs(env), cu = ds.find(x => x.ma === b.ma);
       if (cu && cu.xoa) return loi("Buổi này đã xoá rồi.", 404);
       const moi = ds.filter(x => x.ma !== b.ma);
-      moi.push(Object.assign({ ma: b.ma }, s ? {} : { goc: true }, tt));
+      moi.push(Object.assign({ ma: b.ma }, s ? {} : { goc: true }, cu && cu.gd ? { gd: cu.gd } : {}, tt));
       moi.sort((x, y) => x.ngay < y.ngay ? -1 : x.ngay > y.ngay ? 1 : 0);
       await env.KHO.put("ds", JSON.stringify(moi));
       return json({ ok: true });

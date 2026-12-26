@@ -22,7 +22,9 @@ Trang chạy thật: https://hoctiengtrung.tuanfernel.com
 - Lớp học và ghi âm: mỗi người có một "thẻ tên" (không cần email), gồm link riêng và mã 6 số. Người quản lý tạo thẻ ở nút "Thẻ tên của lớp" trên thanh quản lý màu xanh, chép link gửi riêng cho từng người. Mở link hay nhập mã một lần là máy nhớ tên. Học viên bấm "Ghi âm" đọc cả bài, nghe lại rồi nộp, ghi lại, hoặc bấm "Không nộp, bỏ bài này" (có hỏi lại; đang tạm dừng cũng bỏ được); bản mới thay bản cũ; tự xoá được bài của mình. Cả lớp, thầy và người quản lý nghe được ở cột "Bài đọc của lớp" (nút hình hai người). Ai chỉ có link lớp thì học như thường, không ghi và không nghe được bài của lớp.
 - Thầy góp ý: máy có thẻ thầy thì dưới mỗi bài đã nộp có ô góp ý, gõ chữ (tối đa 2.000 chữ), ghi âm (tối đa 5 phút) hoặc cả hai; thầy xoá được góp ý của mình. Cả lớp cùng xem, cùng nghe. Nút hình hai người ghi số góp ý chưa xem (học viên) hoặc số bài chờ góp ý (thầy), chỉ tính buổi đang mở. Học viên nộp bài mới thì góp ý cũ gom vào mục "góp ý cho bài đọc trước". Thẻ thầy không nộp bài đọc.
 - "Đổi link mới" làm link cũ, mã cũ và mọi máy đã nhận thẻ hết dùng được. Xoá thẻ thì xoá luôn bài ghi của người đó; xoá buổi học thì xoá luôn bài ghi của buổi đó.
-- Chữ đang đọc được tô vàng. Chọn giọng Đài Loan hoặc Bắc Kinh, nam hoặc nữ, 3 tốc độ: gom trong một nút thả xuống ở bên phải hàng cài đặt (nút ghi sẵn giọng đang dùng), để màn điện thoại dành chỗ cho bài đọc.
+- Chữ đang đọc được tô vàng. Chọn giọng Đài Loan hoặc Bắc Kinh, nam hoặc nữ, 3 tốc độ (Chậm, Vừa, Thường): gom trong một nút thả xuống ở bên phải hàng cài đặt (nút ghi sẵn giọng đang dùng), để màn điện thoại dành chỗ cho bài đọc.
+- Giọng đọc: Đài Loan nữ, Bắc Kinh nữ, Bắc Kinh nam là giọng Azure đời mới (HD, còn ở dạng Preview); Đài Loan nam giữ giọng Vân Triết vì chưa có giọng nam đời mới. Mỗi giọng thu hai bản: "Vừa" (đọc chậm hơn thường một chút) và "Chậm" (người đọc chậm từng chữ, nghỉ lâu hơn giữa các câu). Cả hai phát đúng tốc độ gốc, không kéo giãn nên không méo tiếng. "Thường" là bản Vừa phát nhanh 1,18 lần. Đổi giữa Chậm và Vừa thì đọc tiếp từ đúng chữ đang đọc.
+- Bài thu từ trước vẫn nghe được bằng giọng cũ. Ở chế độ quản lý, danh sách buổi có nút "Thu lại N buổi bằng giọng mới" (thu lần lượt, dừng rồi làm tiếp được, chữ trong bài giữ nguyên), và màn ✏️ của từng buổi có nút "Thu lại giọng đọc". Tiếng cũ còn nằm trên kho tới khi xoá buổi.
 
 ## Thư mục
 - `app/`: trang web tĩnh (index.html, data/, audio/). Cloudflare Pages lấy đúng thư mục này.
@@ -35,6 +37,8 @@ Trang chạy thật: https://hoctiengtrung.tuanfernel.com
 - `cong-cu/thu-xu-ly.mjs`: bài kiểm tra bộ xử lý (`node cong-cu/thu-xu-ly.mjs`).
 - `cong-cu/thu-dich.mjs`: bài kiểm tra đường máy dịch của máy chủ với kho và AI giả lập (`node cong-cu/thu-dich.mjs`).
 - `cong-cu/thu-ghi-am.mjs`: bài kiểm tra thẻ tên, quyền nghe, nộp, thay, xoá bài ghi, góp ý với kho giả lập (`node cong-cu/thu-ghi-am.mjs`).
+- `cong-cu/thu-giong.mjs`: bài kiểm tra kịch bản đọc, giọng, mốc tô chữ và file tiếng của b1, b2 (`node cong-cu/thu-giong.mjs`).
+- `cong-cu/kich-ban.mjs`: đưa cho `nap-buoi.py` đúng kịch bản đọc (chỗ nghỉ, tốc độ) mà app dùng, để hai nơi thu giống nhau.
 - `app/xu-ly.js`: bộ xử lý bài của app (chạy được trong trình duyệt và bằng node). Đọc file Word, tách chữ Hán, bính âm, tiếng Việt; điền chú âm theo cách đọc chuẩn Đài Loan (thanh gốc như sách, 一 là ㄧ, 不 là ㄅㄨˋ); bính âm trong file giữ nguyên, thiếu thì suy từ chú âm.
 - `app/tu-dien/gian-phon.txt`: bảng đổi chữ giản thể sang phồn thể, dựng bằng `python3 cong-cu/dung-gian-phon.py <thư mục dữ liệu OpenCC> app/tu-dien/gian-phon.txt`.
 - `app/tu-dien/tw.txt`: bảng cách đọc Đài Loan, dựng bằng `cong-cu/dung-tu-dien.py`.
@@ -47,16 +51,19 @@ python3 cong-cu/nap-buoi.py --nguon <link Google Doc hoặc .docx> --ngay YYYY-M
 # hoặc qua bộ xử lý mới (có chú âm Đài Loan):
 node cong-cu/xu-ly-file.mjs bai.docx /tmp/bai.json
 python3 cong-cu/nap-buoi.py --json /tmp/bai.json --nguon <link> --ngay YYYY-MM-DD --ghichu "..." --ma b3
+
+# chỉ thu lại tiếng cho bài mẫu có sẵn, không đổi chữ:
+python3 cong-cu/nap-buoi.py --thu-lai b1 b2
 ```
 
 Sửa `app/quan-ly.js`, `app/xu-ly.js`, `app/ghi-am.js`, `app/ghi-mp3.js`, bảng chú âm hay `cong-cu/mau-index.html` thì phải chạy `python3 cong-cu/nap-buoi.py --chi-index` để dựng lại `app/index.html` với dấu phiên bản mới; không thì iPad, điện thoại còn dùng bản cũ trong bộ nhớ đệm tới 4 tiếng. Bài kiểm tra `thu-xu-ly.mjs` báo sai nếu quên. App cũng tự tải lại `xu-ly.js` khi thấy bản đang giữ thiếu phần mới.
 
-Cần: python-docx, pypinyin, edge-tts, azure-cognitiveservices-speech, ffmpeg.
+Cần: node, python-docx, pypinyin, azure-cognitiveservices-speech, ffmpeg.
 
-Giọng đọc: nếu máy nạp có khoá Azure Speech ở `~/.config/tapdoc/azure.env` (dòng `AZURE_SPEECH_KEY=...` và `AZURE_SPEECH_REGION=...`) thì dùng Azure chính thức; không có thì dùng dịch vụ đọc của Edge. Khoá chỉ nằm trên máy nạp, không bao giờ đưa vào repo này.
+Giọng đọc: máy nạp cần khoá Azure Speech ở `~/.config/tapdoc/azure.env` (dòng `AZURE_SPEECH_KEY=...` và `AZURE_SPEECH_REGION=...`). Khoá chỉ nằm trên máy nạp, không bao giờ đưa vào repo này.
 
 ## Cài đặt trên Cloudflare (dự án Pages "hoctiengtrung")
-- Kho KV gắn tên `KHO`: lưu mật khẩu quản lý (đã băm), danh sách buổi, bài và file tiếng đọc. Gói miễn phí 1 GB, mỗi buổi khoảng 8 MB tiếng mẫu, cộng khoảng 5,5 MB nếu cả 5 học viên nộp bài 3 phút, nên chứa được khoảng 70 buổi có đủ bài ghi. Kho cập nhật tới máy ở nơi khác có khi trễ tới một phút. Gói miễn phí cho liệt kê kho 1.000 lần mỗi ngày; mỗi lần tải cột lớp tốn 2 lần. Máy có thẻ tên tải một lần khi mở buổi (để hiện số trên nút) và tải lại khi mở cột, không tự tải liên tục.
+- Kho KV gắn tên `KHO`: lưu mật khẩu quản lý (đã băm), danh sách buổi, bài và file tiếng đọc. Gói miễn phí 1 GB, mỗi buổi khoảng 11 MB tiếng mẫu (4 giọng, hai bản Vừa và Chậm; ước tính), cộng khoảng 5,5 MB nếu cả 5 học viên nộp bài 3 phút, nên chứa được khoảng 60 buổi có đủ bài ghi. Kho cập nhật tới máy ở nơi khác có khi trễ tới một phút. Gói miễn phí cho liệt kê kho 1.000 lần mỗi ngày; mỗi lần tải cột lớp tốn 2 lần. Máy có thẻ tên tải một lần khi mở buổi (để hiện số trên nút) và tải lại khi mở cột, không tự tải liên tục.
 - Biến `AZURE_SPEECH_REGION` và biến bí mật `AZURE_SPEECH_KEY`. Khoá Azure chỉ nằm ở mục bí mật của Cloudflare, không bao giờ vào repo hay trang học viên.
 - Gắn Workers AI với tên `AI` (mục Settings, Bindings của dự án Pages) để nạp được file PDF qua AI. Mô hình `@cf/meta/llama-3.3-70b-instruct-fp8-fast`. Gói miễn phí 10.000 neuron mỗi ngày; file PDF mẫu 50 mục tốn khoảng 3.800 neuron (chừng 38% lượt một ngày). Chưa gắn thì PDF vẫn nạp được theo cách thường.
 - Không dùng wrangler.toml (sẽ đè lên cài đặt trên trang Cloudflare).
