@@ -21,7 +21,7 @@ GIONG = [  # ma, ten hien, vung, giong cu cung vung cung nam nu (bai chua thu la
     ("zh-TW-HsiaoChen:DragonLatestNeural", "Hiểu Trân (nữ)", "Đài Loan", ["zh-TW-HsiaoChenNeural"]),
     ("zh-TW-YunJheNeural", "Vân Triết (nam)", "Đài Loan", []),
     ("zh-CN-Xiaoyue:DragonHDOmniLatestNeural", "Hiểu Duyệt (nữ)", "Bắc Kinh", ["zh-CN-XiaoxiaoNeural"]),
-    ("zh-CN-Yunqi:DragonHDOmniLatestNeural", "Vân Kỳ (nam)", "Bắc Kinh", ["zh-CN-YunjianNeural"]),
+    ("zh-CN-Yunfan:DragonHDLatestNeural", "Vân Phàm (nam)", "Bắc Kinh", ["zh-CN-Yunqi:DragonHDOmniLatestNeural", "zh-CN-YunjianNeural"]),
 ]
 HAN = lambda c: "\u3400" <= c <= "\u9fff" or "\uf900" <= c <= "\ufaff"
 VIET = set("ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹđ")

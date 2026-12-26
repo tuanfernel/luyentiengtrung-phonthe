@@ -998,14 +998,17 @@ function suaThe(bai, m, phanMoi, td) {
    cham = true: bản thu riêng cho nút Chậm, đọc chậm hơn và câu nào cũng nghỉ dài. Không ép quá 30%: đo thử thì chậm hơn nữa là tiếng bắt đầu méo như kéo giãn.
    Trả các khúc { ds: số thứ tự dòng, noi: chữ gốc để gán mốc, ssml }. */
 var NHIP = 0.85, NHIP_CHAM = 0.7, KHUC_DOC = 600;
+// chỗ nghỉ chêm vào sau mỗi dòng: [nghỉ ngắn, nghỉ dài, nghỉ của bản Chậm]. Vân Phàm vốn nghỉ ngắn hơn các giọng kia nên chêm nhiều hơn (đo ở bài mẫu 2).
+var NGHI = { "zh-CN-Yunfan": [400, 1000, 1100] };
+function ngat(ms) { return ms ? '<break time="' + ms + 'ms"/>' : "<break/>"; }
 function kichBan(ds, giong, loai, dai, cham) {
-  var moi = /:/.test(giong), khuc = [], cu = null, dem = 0;
+  var moi = /:/.test(giong), ng = NGHI[giong.split(":")[0]] || [100, 0, 0], khuc = [], cu = null, dem = 0;
   ds.forEach(function (s, k) {
     if (!cu || (dem + s.length > KHUC_DOC && cu.ds.length)) { cu = { ds: [], noi: "", than: "" }; khuc.push(cu); dem = 0; }
     // bính âm ghi trong ngoặc là để nhìn, không đọc thành tiếng; "a / b" đọc thành hai vế
     var t = s.replace(/[(（][^()（）\u3400-\u9fff]*[)）]/g, function (n) { return /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/i.test(n) ? "" : n; }).replace(/[／/]/g, "、").trim();
     if (!/[。？！；，、：…?!.,;:]["”’」』）)]*$/.test(t)) t += "。";
-    cu.than += t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + (loai === "tu" || cham ? (moi ? "<break/>" : "") : dai && dai[k] ? "<break/>" : moi ? '<break time="100ms"/>' : "");
+    cu.than += t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + (cham ? (moi ? ngat(ng[2]) : "") : loai === "tu" ? (moi ? ngat(ng[1]) : "") : dai && dai[k] ? ngat(ng[1]) : moi ? ngat(ng[0]) : "");
     cu.noi += (cu.ds.length ? "\n" : "") + s; cu.ds.push(k); dem += s.length + 1;
   });
   return khuc.map(function (c) {

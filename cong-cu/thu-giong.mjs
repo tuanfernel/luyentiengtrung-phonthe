@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 const X = createRequire(import.meta.url)("../app/xu-ly.js");
 let sai = 0;
 const dung = (ten, ok, ct) => { console.log((ok ? "  đúng: " : "  SAI: ") + ten + (ok ? "" : " -> " + JSON.stringify(ct))); if (!ok) sai++; };
-const NU = "zh-TW-HsiaoChen:DragonLatestNeural", NAM = "zh-TW-YunJheNeural", BK = "zh-CN-Yunqi:DragonHDOmniLatestNeural";
+const NU = "zh-TW-HsiaoChen:DragonLatestNeural", NAM = "zh-TW-YunJheNeural", BK = "zh-CN-Yunfan:DragonHDLatestNeural";
 
 // 1. kịch bản đọc
 let k = X.kichBan(["大家好。", "我學法", "他說，", "你好嗎？"], NU, "cau");
@@ -23,7 +23,10 @@ dung("từ vựng nghỉ dài hơn câu", (X.kichBan(["學法", "靜心"], NU, "
 k = X.kichBan(["第一", "大家好。", "我學法。"], BK, "cau", [true, false, false]);
 const ch = X.kichBan(["大家好。", "我學法"], NU, "cau", null, true)[0];
 dung("bản Chậm thu riêng: đọc chậm hơn bản Vừa, không quá 30%, câu nào cũng nghỉ dài, chữ gán mốc như bản Vừa", /rate="-30%"/.test(ch.ssml) && (ch.ssml.match(/<break\/>/g) || []).length === 2 && ch.noi === "大家好。\n我學法", ch);
-dung("hết tiêu đề, hết thẻ thì nghỉ dài", /第一。<break\/>大家好。<break time/.test(k[0].ssml), k[0].ssml);
+const ngat = s => [...s.matchAll(/<break time="(\d+)ms"\/>/g)].map(x => +x[1]), nBK = ngat(k[0].ssml), cBK = ngat(X.kichBan(["大家好。", "我學法"], BK, "cau", null, true)[0].ssml), tBK = ngat(X.kichBan(["學法", "靜心"], BK, "tu")[0].ssml);
+dung("hết tiêu đề, hết thẻ thì nghỉ dài", /第一。<break\/>大家好。<break time/.test(X.kichBan(["第一", "大家好。"], NU, "cau", [true, false])[0].ssml) && nBK.length === 3 && nBK[0] > nBK[1], k[0].ssml);
+dung("giọng Vân Phàm vốn nghỉ ngắn: được chêm nghỉ nhiều hơn, bản Chậm và từ vựng nghỉ dài hơn bản Vừa", nBK[1] >= 300 && cBK.length === 2 && cBK.every(x => x > 2 * nBK[1]) && tBK.length === 2 && tBK.every(x => x > nBK[1]), [nBK, cBK, tBK]);
+dung("app dùng giọng nam Bắc Kinh Vân Phàm", /TAPDOC_GIONG=\[.*?zh-CN-Yunfan:DragonHDLatestNeural.*?\];window/.test(fs.readFileSync(new URL("../app/index.html", import.meta.url), "utf8")));
 dung("vùng Bắc Kinh", /xml:lang="zh-CN"/.test(k[0].ssml));
 k = X.kichBan(["A & B < C 學", "震動 / 靜音", "得到大法 (xìng yùn)", "第一（一）講"], NU, "cau");
 dung("chữ đặc biệt không làm hỏng kịch bản, dấu / đọc thành hai vế", k[0].ssml.includes("A &amp; B &lt; C 學") && k[0].ssml.includes("震動 、 靜音"), k[0].ssml);
